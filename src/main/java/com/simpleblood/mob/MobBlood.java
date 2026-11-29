@@ -150,14 +150,16 @@ public final class MobBlood {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static Object textureOf(LivingEntity e) {
-        //? if >=1.21.11 {
         try {
             if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(e) instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer r) {
+                //? if >=1.21.11 {
                 return r.getTextureLocation((net.minecraft.client.renderer.entity.state.LivingEntityRenderState) r.createRenderState(e, 1f));
+                //?} else {
+                /*return r.getTextureLocation(e);
+                *///?}
             }
         } catch (Throwable t) {
         }
-        //?}
         return null;
     }
 
@@ -252,6 +254,16 @@ public final class MobBlood {
     public static int coatStrokes(int entityId) {
         MobCoat coat = COATS.get(entityId);
         return coat == null ? 0 : coat.strokes;
+    }
+
+    public static long seeThroughTexelsForTests(LivingEntity e) {
+        Object texture = textureOf(e);
+        if (texture == null) return -1;
+        MobTextures.Alpha alpha = MobTextures.of(texture);
+        if (alpha == null) return 0;
+        long holes = 0;
+        for (boolean drawn : alpha.opaque()) if (!drawn) holes++;
+        return holes;
     }
 
     public static long[] auditRagdollCoatForTests(int entityId, double maxOff) {
@@ -388,15 +400,20 @@ public final class MobBlood {
     private static final double GHOST_STILL = 0.02;
     private static final int GHOST_STILL_TICKS = 5;
     private static final int GHOST_GRACE = 2;
+    private static final int MAX_BLEED_TICKS = 60;
 
     private static final Map<Integer, Corpse> CORPSES = new HashMap<>();
+    private static final java.util.Set<Integer> BLED_OUT = new java.util.LinkedHashSet<>();
+    private static final int MAX_BLED_OUT = 256;
 
     public static void corpse(LivingEntity e) {
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
         if (cfg == null || !cfg.surfaces.enabled || !cfg.surfaces.corpsePools) return;
         if (SimpleBlood.bloodKindOf(e) != BloodKind.LIQUID || !SimpleBlood.shouldEntityTransformToStains(e)) return;
         if (!com.simpleblood.SimpleBloodAPI.leavesPool(e)) return;
-        if (CORPSES.size() < 64) CORPSES.put(e.getId(), new Corpse(e, colourOf(e)));
+        com.simpleblood.Tally.count("corpse.told");
+        if (BLED_OUT.contains(e.getId())) return;
+        if (CORPSES.size() < 64) CORPSES.putIfAbsent(e.getId(), new Corpse(e, colourOf(e)));
     }
 
     public static void ragdollTookOver(int entityId) {
@@ -447,6 +464,7 @@ public final class MobBlood {
     }
 
     private static void tickCorpses(ClientLevel level) {
+        forgetBledOut(level);
         if (CORPSES.isEmpty()) return;
         Iterator<Map.Entry<Integer, Corpse>> it = CORPSES.entrySet().iterator();
         while (it.hasNext()) {
@@ -463,6 +481,15 @@ public final class MobBlood {
                 it.remove();
                 continue;
             }
+            if (!body.isDeadOrDying()) {
+                it.remove();
+                continue;
+            }
+            if (c.bled >= MAX_BLEED_TICKS) {
+                it.remove();
+                bledOut(entry.getKey());
+                continue;
+            }
             c.pos = body.position();
             c.age++;
             if (c.seeds == null) {
@@ -470,6 +497,23 @@ public final class MobBlood {
                 continue;
             }
             bleed(level, c);
+        }
+    }
+
+    private static void bledOut(int entityId) {
+        if (BLED_OUT.size() >= MAX_BLED_OUT) {
+            Iterator<Integer> oldest = BLED_OUT.iterator();
+            oldest.next();
+            oldest.remove();
+        }
+        BLED_OUT.add(entityId);
+    }
+
+    private static void forgetBledOut(ClientLevel level) {
+        if (BLED_OUT.isEmpty()) return;
+        Iterator<Integer> it = BLED_OUT.iterator();
+        while (it.hasNext()) {
+            if (!(level.getEntity(it.next()) instanceof LivingEntity body) || body.isRemoved() || !body.isDeadOrDying()) it.remove();
         }
     }
 
@@ -599,15 +643,19 @@ public final class MobBlood {
         coat.pending.add(new MobCoat.Splat(from, dir, HitContext.Weapon.NONE, size * amount, 2, now, colour, true));
     }
 
-    public static void landedOnRagdoll(int entityId, Vec3 at, Vec3 dir, int colour, float size) {
+    public static void landedOnRagdoll(int entityId, Vec3 at, Vec3 dir, int colour, float size, int carried) {
         MobCoat coat = COATS.get(entityId);
         if (!catchesDrops() || coat == null || coat.pending.size() >= 48) return;
         Vec3 origin = originOf(coat);
         if (origin == null) return;
         com.simpleblood.Tally.count("coat.landed.ragdoll");
+        Vec3 from = at.subtract(dir.scale(0.3)).subtract(origin);
+        if (carried > 0) {
+            coat.pending.add(new MobCoat.Splat(from, dir, HitContext.Weapon.NONE, 0f, 0, now, colour, true, carried));
+            return;
+        }
         float amount = settings().amount / 100f;
-        coat.pending.add(new MobCoat.Splat(at.subtract(dir.scale(0.3)).subtract(origin), dir, HitContext.Weapon.NONE,
-                size * amount, 2, now, colour, true));
+        coat.pending.add(new MobCoat.Splat(from, dir, HitContext.Weapon.NONE, size * amount, 2, now, colour, true));
     }
 
     private static Vec3 originOf(MobCoat coat) {

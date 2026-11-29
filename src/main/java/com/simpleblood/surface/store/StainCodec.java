@@ -20,7 +20,7 @@ import java.util.zip.ZipException;
 
 public final class StainCodec {
 
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     private static final byte[] MAGIC = "SBST".getBytes(StandardCharsets.US_ASCII);
     private static final int END = 0x454E4421;
@@ -35,7 +35,7 @@ public final class StainCodec {
         Map<Long, List<SavedTile>> read(DataInputStream payload) throws IOException;
     }
 
-    public static final Map<Integer, PayloadReader> MIGRATIONS = Map.of();
+    public static final Map<Integer, PayloadReader> MIGRATIONS = Map.of(1, in -> readChunks(in, false));
 
     private StainCodec() {}
 
@@ -78,6 +78,7 @@ public final class StainCodec {
         out.writeFloat(w.h());
         out.writeShort(w.pw());
         out.writeShort(w.ph());
+        out.writeByte(w.shapes());
         SavedTile.Pixels p = t.pixels();
         out.writeInt(p.count());
         for (int i = 0; i < p.count(); i++) {
@@ -111,7 +112,7 @@ public final class StainCodec {
         }
         PayloadReader reader;
         if (version == VERSION) {
-            reader = StainCodec::readCurrent;
+            reader = in2 -> readChunks(in2, true);
         } else if (version > VERSION) {
             throw new UnsupportedStainVersionException(version);
         } else {
@@ -134,7 +135,7 @@ public final class StainCodec {
         }
     }
 
-    private static Map<Long, List<SavedTile>> readCurrent(DataInputStream in) throws IOException {
+    private static Map<Long, List<SavedTile>> readChunks(DataInputStream in, boolean shapes) throws IOException {
         int chunks = in.readInt();
         check(chunks >= 0 && chunks <= MAX_CHUNKS, "chunk count " + chunks);
         Map<Long, List<SavedTile>> out = new LinkedHashMap<>();
@@ -143,14 +144,14 @@ public final class StainCodec {
             int tiles = in.readInt();
             check(tiles >= 0 && tiles <= MAX_TILES_PER_CHUNK, "tile count " + tiles);
             List<SavedTile> list = new ArrayList<>(Math.min(tiles, 256));
-            for (int t = 0; t < tiles; t++) list.add(readTile(in));
+            for (int t = 0; t < tiles; t++) list.add(readTile(in, shapes));
             check(out.put(key, Collections.unmodifiableList(list)) == null, "chunk listed twice");
         }
         check(in.readInt() == END, "no end mark");
         return out;
     }
 
-    private static SavedTile readTile(DataInputStream in) throws IOException {
+    private static SavedTile readTile(DataInputStream in, boolean hasShapes) throws IOException {
         long pos = in.readLong();
         int face = in.readByte();
         int box = in.readInt();
@@ -164,6 +165,8 @@ public final class StainCodec {
                 && Float.isFinite(ox) && Float.isFinite(oy) && Float.isFinite(oz) && Float.isFinite(w) && Float.isFinite(h), "geometry");
         int pw = in.readShort(), ph = in.readShort();
         check(pw >= 1 && pw <= MAX_SIDE && ph >= 1 && ph <= MAX_SIDE, "size " + pw + "x" + ph);
+        int shapes = hasShapes ? in.readByte() : SavedTile.Where.SHAPES_UNKNOWN;
+        check(shapes >= SavedTile.Where.SHAPES_UNKNOWN && shapes <= SavedTile.Where.SHAPES_DETAILED, "shapes " + shapes);
         int n = in.readInt();
         check(n >= 0 && n <= pw * ph, "pixel count " + n);
         short[] index = new short[n];
@@ -182,7 +185,7 @@ public final class StainCodec {
             check(tone[i] >= 1 && tone[i] <= 3 && depth[i] >= 1 && thin[i] >= 0 && thin[i] <= 3, "pixel values");
             check(elapsed[i] >= 0 && (life[i] & ~SavedTile.Pixels.FOREVER_BIT) > 0, "pixel age");
         }
-        return new SavedTile(new SavedTile.Where(pos, face, box, hitFace, block, cx, cy, cz, ox, oy, oz, w, h, pw, ph),
+        return new SavedTile(new SavedTile.Where(pos, face, box, hitFace, block, cx, cy, cz, ox, oy, oz, w, h, pw, ph, shapes),
                 new SavedTile.Pixels(index, tone, depth, thin, flags, rgb, elapsed, life));
     }
 

@@ -34,7 +34,7 @@ class StainCodecTest {
             life[i] = 1200 + i | (forever ? SavedTile.Pixels.FOREVER_BIT : 0);
         }
         return new SavedTile(new SavedTile.Where(pos, face, 0, face, "minecraft:stone", 1.5, 65.0, -3.5,
-                1f, 65f, -4f, 1f, 1f, 16, 16),
+                1f, 65f, -4f, 1f, 1f, 16, 16, SavedTile.Where.SHAPES_DETAILED),
                 new SavedTile.Pixels(index, tone, depth, thin, flags, rgb, elapsed, life));
     }
 
@@ -112,6 +112,48 @@ class StainCodecTest {
         assertEquals(List.of(42L), List.copyOf(got.keySet()));
         assertEquals(3, got.get(42L).get(0).pixels().count());
         assertThrows(StainCodec.CorruptStainFileException.class, () -> StainCodec.decode(new ByteArrayInputStream(raw.toByteArray())));
+    }
+
+    @Test
+    void version1FilesReadWithTheShapeSettingUnknown() throws IOException {
+        ByteArrayOutputStream raw = new ByteArrayOutputStream();
+        DataOutputStream head = new DataOutputStream(raw);
+        head.writeBytes("SBST");
+        head.writeInt(1);
+        head.flush();
+        try (DataOutputStream out = new DataOutputStream(new java.util.zip.DeflaterOutputStream(raw))) {
+            out.writeInt(1);
+            out.writeLong(7L);
+            out.writeInt(1);
+            out.writeLong(99L);
+            out.writeByte(1);
+            out.writeInt(0);
+            out.writeByte(1);
+            out.writeUTF("minecraft:stone");
+            out.writeDouble(0.5);
+            out.writeDouble(65.0);
+            out.writeDouble(0.5);
+            for (float f : new float[] {0f, 65f, 0f, 1f, 1f}) out.writeFloat(f);
+            out.writeShort(8);
+            out.writeShort(8);
+            out.writeInt(1);
+            out.writeShort(9);
+            out.writeByte(2);
+            out.writeByte(3);
+            out.writeByte(0);
+            out.writeByte(0);
+            out.writeInt(0x8A0707);
+            out.writeInt(40);
+            out.writeInt(1200 | SavedTile.Pixels.FOREVER_BIT);
+            out.writeInt(0x454E4421);
+        }
+        Map<Long, List<SavedTile>> got = StainCodec.decode(new ByteArrayInputStream(raw.toByteArray()));
+        SavedTile t = got.get(7L).get(0);
+        assertEquals(SavedTile.Where.SHAPES_UNKNOWN, t.where().shapes());
+        assertEquals(8, t.where().pw());
+        assertEquals(9, t.pixels().index()[0]);
+        assertEquals(1200 | SavedTile.Pixels.FOREVER_BIT, t.pixels().life()[0]);
+        assertSame(got, StainCodec.decode(new ByteArrayInputStream(StainCodec.encode(got))));
     }
 
     @Test

@@ -44,7 +44,7 @@ public final class Coughing {
         }
         tick++;
         for (AbstractClientPlayer player : level.players()) {
-            if (player != client.player && !cfg.cough.otherPlayers) continue;
+            if (player != client.player && !(cfg.cough.otherPlayers && hurtSeen(player))) continue;
             step(level, player, cfg.cough);
         }
         if (tick % PRUNE_EVERY == 0) prune();
@@ -81,6 +81,12 @@ public final class Coughing {
         fit.coughsLeft--;
         fit.nextAt = tick + (fit.coughsLeft > 0 ? CoughTiming.COUGH_GAP_TICKS
                 : CoughTiming.gapTicks(severity, frequency, RNG.nextFloat()));
+    }
+
+    private static boolean hurtSeen(AbstractClientPlayer player) {
+        boolean seen = player instanceof BloodEntityAccess a && a.simpleblood$hurtSeen();
+        if (!seen) Tally.count("cough.skip.unhurt");
+        return seen;
     }
 
     private static boolean canCough(AbstractClientPlayer player) {

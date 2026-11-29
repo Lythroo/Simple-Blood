@@ -102,7 +102,12 @@ public class LivingEntityMixin implements BloodEntityAccess {
                 simpleblood$flushPendingHit();
                 return;
             }
-            if (com.simpleblood.PendingHits.awaitHealth(self)) simpleblood$eventTick = self.tickCount;
+            int sinceDrop = self.tickCount - simpleblood$lastDropTick;
+            if (simpleblood$lastDropTick != NO_EVENT && sinceDrop >= 0 && sinceDrop <= HEALTH_WAIT_TICKS) return;
+            if (com.simpleblood.PendingHits.awaitHealth(self)) {
+                simpleblood$eventTick = self.tickCount;
+                simpleblood$eventAbsorption = self.getAbsorptionAmount();
+            }
         } catch (Throwable t) {
             com.simpleblood.Guard.fail(com.simpleblood.Guard.Part.HITS, "noticing a hit", t);
         }
@@ -113,10 +118,32 @@ public class LivingEntityMixin implements BloodEntityAccess {
     @Unique
     private static final float EVENT_ONLY_DAMAGE = 4f;
     @Unique
+    private static final float ABSORBED_DAMAGE = 1f;
+    @Unique
     private static final int NO_EVENT = Integer.MIN_VALUE;
 
     @Unique
     private int simpleblood$eventTick = NO_EVENT;
+
+    @Unique
+    private float simpleblood$eventAbsorption;
+
+    @Unique
+    private int simpleblood$lastDropTick = NO_EVENT;
+
+    @Unique
+    private boolean simpleblood$hurtSeen;
+
+    @Unique
+    private float simpleblood$lastAbsorption = Float.NaN;
+
+    @Unique
+    private int simpleblood$absorptionDropTick = NO_EVENT;
+
+    @Override
+    public boolean simpleblood$hurtSeen() {
+        return simpleblood$hurtSeen;
+    }
 
     @Override
     public boolean simpleblood$settleEventWithoutHealth() {
@@ -127,14 +154,38 @@ public class LivingEntityMixin implements BloodEntityAccess {
             return true;
         }
         if (self.tickCount - simpleblood$eventTick <= HEALTH_WAIT_TICKS) return false;
+        boolean absorbed = simpleblood$takenWhole();
         simpleblood$eventTick = NO_EVENT;
         float health = self.getHealth();
         DamageSource source = simpleblood$recentSource;
         if (health <= 0f || source == null || !SimpleBlood.shouldBleedFrom(self, source)) return true;
         com.simpleblood.Tally.count("hit.withoutHealth");
+        if (absorbed) com.simpleblood.Tally.count("hit.absorbed");
+        float damage = absorbed ? ABSORBED_DAMAGE : EVENT_ONLY_DAMAGE;
         simpleblood$recentSourceTick = self.tickCount;
-        simpleblood$hit(clientWorld, self, EVENT_ONLY_DAMAGE, health + EVENT_ONLY_DAMAGE, health);
+        simpleblood$hit(clientWorld, self, damage, health + damage, health);
         return true;
+    }
+
+    @Unique
+    private boolean simpleblood$takenWhole() {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (simpleblood$absorptionDropTick != NO_EVENT && simpleblood$absorptionDropTick >= simpleblood$eventTick - 1) return true;
+        if (simpleblood$eventAbsorption > 0f || self.getAbsorptionAmount() > 0f) return true;
+        //? if >=1.21.11 {
+        return self.hasEffect(net.minecraft.world.effect.MobEffects.RESISTANCE) || self.hasEffect(net.minecraft.world.effect.MobEffects.ABSORPTION);
+        //?} else {
+        /*return self.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) || self.hasEffect(net.minecraft.world.effect.MobEffects.ABSORPTION);
+        *///?}
+    }
+
+    @Unique
+    private void simpleblood$noteAbsorption(LivingEntity entity) {
+        float absorption = entity.getAbsorptionAmount();
+        if (!Float.isNaN(simpleblood$lastAbsorption) && absorption < simpleblood$lastAbsorption) {
+            simpleblood$absorptionDropTick = entity.tickCount;
+        }
+        simpleblood$lastAbsorption = absorption;
     }
 
     @Override
@@ -170,6 +221,7 @@ public class LivingEntityMixin implements BloodEntityAccess {
         if (Minecraft.getInstance().isPaused()) {
             return;
         }
+        simpleblood$noteAbsorption(entity);
 
         float currentHealth = entity.getHealth();
         float previous = simpleblood$lastHealth;
@@ -183,10 +235,12 @@ public class LivingEntityMixin implements BloodEntityAccess {
         simpleblood$lastHealth = currentHealth;
         simpleblood$healthBeforeDrop = previous;
         simpleblood$eventTick = NO_EVENT;
+        simpleblood$lastDropTick = entity.tickCount;
 
         if (entity.tickCount < 10 || currentHealth >= entity.getMaxHealth()) {
             return;
         }
+        simpleblood$hurtSeen = true;
 
         if (currentHealth <= 0.0f && previous > 0.0f && SimpleBlood.shouldEntityBleed(entity)) {
             com.simpleblood.compat.PhysicsModRagdolls.entityDied(entity);

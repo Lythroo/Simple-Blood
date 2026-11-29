@@ -580,7 +580,8 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
         int colour = dropColour();
         float size = splash ? 1.2f : 0.8f;
         Vec3 point = hit.at();
-        com.simpleblood.RenderThread.run(() -> com.simpleblood.mob.MobBlood.landedOnRagdoll(mobId, point, dir, colour, size));
+        int carried = carriedPixels;
+        com.simpleblood.RenderThread.run(() -> com.simpleblood.mob.MobBlood.landedOnRagdoll(mobId, point, dir, colour, size, carried));
         return true;
     }
 

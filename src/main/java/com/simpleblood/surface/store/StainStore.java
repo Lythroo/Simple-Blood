@@ -88,7 +88,7 @@ public final class StainStore {
             if (e.getValue().isEmpty()) continue;
             Map<String, SavedTile> byFace = new LinkedHashMap<>();
             for (SavedTile t : chunks.getOrDefault(e.getKey(), List.of())) byFace.put(faceKey(t), t);
-            for (SavedTile t : e.getValue()) byFace.put(faceKey(t), t);
+            for (SavedTile t : e.getValue()) byFace.merge(faceKey(t), t, (old, live) -> joined(live, old));
             chunks.put(e.getKey(), List.copyOf(byFace.values()));
         }
         if (chunks.isEmpty()) {
@@ -107,13 +107,64 @@ public final class StainStore {
         return byFace.size() == tiles.size() ? tiles : List.copyOf(byFace.values());
     }
 
-    private static String faceKey(SavedTile t) {
-        SavedTile.Where w = t.where();
-        return faceKey(w.pos(), w.face(), w.box());
+    static SavedTile joined(SavedTile live, SavedTile old) {
+        SavedTile.Pixels a = live.pixels(), b = old.pixels();
+        int cells = live.where().pw() * live.where().ph();
+        boolean[] taken = new boolean[cells];
+        for (short i : a.index()) if (i >= 0 && i < cells) taken[i] = true;
+        int extra = 0;
+        for (short i : b.index()) if (i >= 0 && i < cells && !taken[i]) extra++;
+        if (extra == 0) return live;
+        int n = a.count() + extra;
+        short[] index = java.util.Arrays.copyOf(a.index(), n);
+        byte[] tone = java.util.Arrays.copyOf(a.tone(), n), depth = java.util.Arrays.copyOf(a.depth(), n);
+        byte[] thin = java.util.Arrays.copyOf(a.thin(), n), flags = java.util.Arrays.copyOf(a.flags(), n);
+        int[] rgb = java.util.Arrays.copyOf(a.rgb(), n), elapsed = java.util.Arrays.copyOf(a.elapsed(), n);
+        int[] life = java.util.Arrays.copyOf(a.life(), n);
+        int k = a.count();
+        for (int j = 0; j < b.count(); j++) {
+            int i = b.index()[j];
+            if (i < 0 || i >= cells || taken[i]) continue;
+            taken[i] = true;
+            index[k] = b.index()[j];
+            tone[k] = b.tone()[j];
+            depth[k] = b.depth()[j];
+            thin[k] = b.thin()[j];
+            flags[k] = b.flags()[j];
+            rgb[k] = b.rgb()[j];
+            elapsed[k] = b.elapsed()[j];
+            life[k] = b.life()[j];
+            k++;
+        }
+        return new SavedTile(live.where(), new SavedTile.Pixels(index, tone, depth, thin, flags, rgb, elapsed, life));
     }
 
-    public static String faceKey(long pos, int face, int box) {
-        return pos + "/" + face + "/" + box;
+    private static String faceKey(SavedTile t) {
+        return faceKey(t.where());
+    }
+
+    public static String faceKey(SavedTile.Where w) {
+        return w.pos() + "/" + w.face() + "/" + w.box() + "/" + w.pw() + "x" + w.ph() + "/" + w.shapes();
+    }
+
+    public enum OtherSizes {
+        RESIZE,
+        KEEP
+    }
+
+    private static final String OTHER_SIZES_FILE = "other-pixel-sizes.txt";
+
+    public OtherSizes otherSizes() {
+        try {
+            String s = Files.readString(root.resolve(OTHER_SIZES_FILE)).trim();
+            return OtherSizes.valueOf(s.toUpperCase(java.util.Locale.ROOT));
+        } catch (IOException | IllegalArgumentException e) {
+            return OtherSizes.KEEP;
+        }
+    }
+
+    public void otherSizes(OtherSizes choice) throws IOException {
+        writeAtomically(root.resolve(OTHER_SIZES_FILE), choice.name().toLowerCase(java.util.Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
     }
 
     public static void writeAtomically(Path file, byte[] bytes) throws IOException {

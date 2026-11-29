@@ -94,7 +94,7 @@ class StainStoreTest {
         Path file = store.regionFile("world-a", "overworld", 0, 0);
         SavedTile away = StainCodecTest.tile(10L, 1, 4, false), gone = StainCodecTest.tile(11L, 1, 4, false);
         store.update(file, Map.of(1L, List.of(away, gone)), Map.of());
-        String awayKey = StainStore.faceKey(away.where().pos(), away.where().face(), away.where().box());
+        String awayKey = StainStore.faceKey(away.where());
 
         SavedTile live = StainCodecTest.tile(12L, 1, 3, false);
         store.update(file, Map.of(1L, List.of(live)), Map.of(), Map.of(1L, java.util.Set.of(awayKey)));
@@ -106,6 +106,46 @@ class StainStoreTest {
         List<SavedTile> now = store.read(file).get(1L);
         assertEquals(1, now.size());
         assertEquals(7, now.get(0).pixels().count());
+    }
+
+    @Test
+    void aMergeJoinsTheFilesPixelsAroundTheLiveOnes() throws IOException {
+        StainStore store = new StainStore(dir);
+        Path file = store.regionFile("world-a", "overworld", 0, 0);
+        SavedTile saved = StainCodecTest.tile(10L, 1, 6, false);
+        store.update(file, Map.of(1L, List.of(saved)), Map.of());
+        SavedTile fresh = StainCodecTest.tile(10L, 1, 2, true);
+        store.update(file, Map.of(), Map.of(1L, List.of(fresh)));
+        SavedTile now = store.read(file).get(1L).get(0);
+        assertEquals(6, now.pixels().count());
+        assertEquals(fresh.pixels().life()[0], now.pixels().life()[0]);
+        assertEquals(saved.pixels().rgb()[5], now.pixels().rgb()[5]);
+    }
+
+    @Test
+    void anotherPixelSizeOnTheSameFaceIsAnotherFace() throws IOException {
+        StainStore store = new StainStore(dir);
+        Path file = store.regionFile("world-a", "overworld", 0, 0);
+        SavedTile sixteen = StainCodecTest.tile(10L, 1, 4, false);
+        SavedTile.Where w = sixteen.where();
+        SavedTile eight = new SavedTile(new SavedTile.Where(w.pos(), w.face(), w.box(), w.hitFace(), w.block(), w.cx(), w.cy(), w.cz(),
+                w.ox(), w.oy(), w.oz(), w.w(), w.h(), 8, 8, w.shapes()), StainCodecTest.tile(10L, 1, 3, false).pixels());
+        store.update(file, Map.of(1L, List.of(sixteen)), Map.of());
+        store.update(file, Map.of(1L, List.of(eight)), Map.of(), Map.of(1L, java.util.Set.of(StainStore.faceKey(sixteen.where()))));
+        List<SavedTile> both = store.read(file).get(1L);
+        assertEquals(2, both.size());
+        store.update(file, Map.of(), Map.of(1L, List.of(eight)));
+        assertEquals(2, store.read(file).get(1L).size());
+    }
+
+    @Test
+    void theChoiceForOtherPixelSizesIsKept() throws IOException {
+        StainStore store = new StainStore(dir);
+        assertEquals(StainStore.OtherSizes.KEEP, store.otherSizes());
+        store.otherSizes(StainStore.OtherSizes.RESIZE);
+        assertEquals(StainStore.OtherSizes.RESIZE, new StainStore(dir).otherSizes());
+        Files.writeString(dir.resolve("other-pixel-sizes.txt"), "something else");
+        assertEquals(StainStore.OtherSizes.KEEP, store.otherSizes());
     }
 
     @Test

@@ -5,7 +5,20 @@ public record SavedTile(Where where, Pixels pixels) {
     public record Where(long pos, int face, int box, int hitFace, String block,
                         double cx, double cy, double cz,
                         float ox, float oy, float oz, float w, float h,
-                        int pw, int ph) {}
+                        int pw, int ph, int shapes) {
+
+        public static final int SHAPES_UNKNOWN = 0;
+        public static final int SHAPES_PLAIN = 1;
+        public static final int SHAPES_DETAILED = 2;
+
+        public Where {
+            if (shapes < SHAPES_UNKNOWN || shapes > SHAPES_DETAILED) throw new IllegalArgumentException("shapes " + shapes);
+        }
+
+        public static int shapesOf(boolean detailed) {
+            return detailed ? SHAPES_DETAILED : SHAPES_PLAIN;
+        }
+    }
 
     public record Pixels(short[] index, byte[] tone, byte[] depth, byte[] thin, byte[] flags,
                          int[] rgb, int[] elapsed, int[] life) {

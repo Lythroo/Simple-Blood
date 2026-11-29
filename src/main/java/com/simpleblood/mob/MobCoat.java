@@ -94,6 +94,12 @@ final class MobCoat {
         });
     }
 
+    private long unitsAdded() {
+        long n = 0;
+        for (MobFace f : this.faces.values()) n += f.added;
+        return n;
+    }
+
     void paint(Splat splat, List<ModelFacesOfMob.Face> faces, int now, int lifetime, RandomSource rng) {
         Vec3 dir = splat.dir();
         Vec3 side = dir.cross(new Vec3(0, 1, 0));
@@ -102,8 +108,14 @@ final class MobCoat {
         float size = splat.size();
         int units = splat.units();
         if (splat.drop()) {
-            if (splat.carried() != 0) carried(splat, faces, now, lifetime, rng);
+            long before = com.simpleblood.Tally.ON ? unitsAdded() : 0;
+            boolean carried = splat.carried() != 0;
+            if (carried) carried(splat, faces, now, lifetime, rng);
             else dropSplash(splat, faces, now, lifetime, rng);
+            if (com.simpleblood.Tally.ON) {
+                com.simpleblood.Tally.count(carried ? "coat.drop.carried" : "coat.drop.splash");
+                com.simpleblood.Tally.add(carried ? "coat.drop.carried.units" : "coat.drop.splash.units", unitsAdded() - before);
+            }
             return;
         }
         if (splat.weapon() != HitContext.Weapon.ARROW) stain(splat, Vec3.ZERO, faces, units + 3, true, now, lifetime, rng);

@@ -12,11 +12,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 public final class CanvasTile {
 
@@ -26,6 +22,18 @@ public final class CanvasTile {
     static final int MAX_DEPTH = 6;
     private static final int SPREAD_DEPTH = 3;
     private static final int OVERFLOW_REACH = 64;
+
+    private static final int[] ROOM_QUEUE = new int[OVERFLOW_REACH];
+    private static final CanvasTile[] ACROSS_TILES = new CanvasTile[OVERFLOW_REACH];
+    private static final int[] ACROSS_CELLS = new int[OVERFLOW_REACH];
+    private static final int[] ACROSS_XY = new int[2];
+    private static final int[] PAINT_XY = new int[2];
+    private static final int[] BESIDE_XY = new int[2];
+    private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet BLOB = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+    private static final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap CANDIDATES = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+    private static final it.unimi.dsi.fastutil.longs.LongArrayList CHOSEN = new it.unimi.dsi.fastutil.longs.LongArrayList();
+    private static long[] candidateKeys = new long[64];
+    private static double[] candidateWeights = new double[64];
 
     public record Key(long pos, Direction face, int box) {}
 
@@ -99,6 +107,7 @@ public final class CanvasTile {
     private NativeImage image;
     private NativeImage spec;
     FlowContext flow;
+    boolean madeDetailed = true;
     boolean reshade;
     private int seamSignature;
     int slot = -1;
@@ -271,6 +280,16 @@ public final class CanvasTile {
     public int pixelsWide() { return pw; }
 
     public int pixelsHigh() { return ph; }
+
+    public double paintedArea() {
+        return count * (w * h) / (pw * ph);
+    }
+
+    public int foreverCount() {
+        int n = 0;
+        for (int i = 0; i < tone.length; i++) if (tone[i] != EMPTY && forever(i)) n++;
+        return n;
+    }
 
     public int bloodAt(int px, int py) {
         return filled(px, py) ? rgb[py * pw + px] & 0xFFFFFF : 0;
@@ -531,7 +550,7 @@ public final class CanvasTile {
 
     private int roomFor(int i) {
         if (tone[i] == EMPTY || powder[i] || depth[i] < MAX_DEPTH) return i;
-        int[] queue = new int[OVERFLOW_REACH];
+        int[] queue = ROOM_QUEUE;
         int head = 0, tail = 0;
         queue[tail++] = i;
         while (head < tail) {
@@ -553,12 +572,18 @@ public final class CanvasTile {
     }
 
     private CanvasTile roomAcross(int start, int[] out) {
-        CanvasTile[] tiles = new CanvasTile[OVERFLOW_REACH];
-        int[] cells = new int[OVERFLOW_REACH];
+        CanvasTile[] tiles = ACROSS_TILES;
+        try {
+            return roomAcross(start, out, tiles, ACROSS_CELLS, ACROSS_XY);
+        } finally {
+            java.util.Arrays.fill(tiles, null);
+        }
+    }
+
+    private CanvasTile roomAcross(int start, int[] out, CanvasTile[] tiles, int[] cells, int[] xy) {
         int head = 0, tail = 0;
         tiles[tail] = this;
         cells[tail++] = start;
-        int[] xy = new int[2];
         while (head < tail) {
             CanvasTile at = tiles[head];
             int ai = cells[head++];
@@ -655,12 +680,14 @@ public final class CanvasTile {
             return n;
         }
 
-        Set<Long> blob = new HashSet<>();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet blob = BLOB;
+        blob.clear();
         for (int i = 0; i < tone.length; i++) {
             if (tone[i] != EMPTY) blob.add(pack(i % pw, i / pw));
         }
         if (flow != null && !custom && face == Direction.UP) addBlobBeside(blob);
-        List<int[]> chosen = new ArrayList<>(n);
+        it.unimi.dsi.fastutil.longs.LongArrayList chosen = CHOSEN;
+        chosen.clear();
         boolean vertical = custom || face.getAxis().isHorizontal();
 
         if (filledNeighbours(px, py) > 0) {
@@ -669,27 +696,31 @@ public final class CanvasTile {
 
         if (!blob.contains(pack(px, py))) {
             blob.add(pack(px, py));
-            chosen.add(new int[]{px, py});
+            chosen.add(pack(px, py));
         }
         double R = Math.max(1.2, Math.sqrt(n) * 0.9);
         double bias = Math.sqrt(bu * bu + bv * bv);
         if (bias > 1.0e-6) { bu /= bias; bv /= bias; }
         bias = Math.min(1.0, bias);
-        Map<Long, Integer> cand = new HashMap<>();
+        it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap cand = CANDIDATES;
         int[] goesOn = new int[9];
         int guard = 0;
         while (chosen.size() < n && guard++ < n * 8) {
             cand.clear();
-            for (int[] c : chosen) addCandidates(c[0], c[1], blob, cand);
+            for (int c = 0; c < chosen.size(); c++) addCandidates(unpackX(chosen.getLong(c)), unpackY(chosen.getLong(c)), blob, cand);
             if (cand.isEmpty()) addCandidates(px, py, blob, cand);
             if (cand.isEmpty()) break;
 
             double total = 0;
-            long[] keys = new long[cand.size()];
-            double[] weights = new double[cand.size()];
+            if (candidateKeys.length < cand.size()) {
+                candidateKeys = new long[Math.max(cand.size(), candidateKeys.length * 2)];
+                candidateWeights = new double[candidateKeys.length];
+            }
+            long[] keys = candidateKeys;
+            double[] weights = candidateWeights;
             int k = 0;
-            for (Map.Entry<Long, Integer> e : cand.entrySet()) {
-                int cx = unpackX(e.getKey()), cy = unpackY(e.getKey());
+            for (it.unimi.dsi.fastutil.longs.Long2IntMap.Entry e : cand.long2IntEntrySet()) {
+                int cx = unpackX(e.getLongKey()), cy = unpackY(e.getLongKey());
                 double dx = cx - px, dy = cy - py;
                 double dist2 = dx * dx + dy * dy;
                 if (bias > 0.05) {
@@ -699,10 +730,10 @@ public final class CanvasTile {
                     dist2 = (par / stretch) * (par / stretch) + perp2;
                     if (par < 0) dist2 *= 1.0 + bias;
                 }
-                double wgt = e.getValue() * e.getValue() * Math.exp(-dist2 / (R * R) * 0.8);
+                double wgt = (double) e.getIntValue() * e.getIntValue() * Math.exp(-dist2 / (R * R) * 0.8);
                 if (vertical) wgt *= dy > 0 ? 1.8 : (dy < 0 ? 0.45 : 1.0);
                 if (!inside(cx, cy) && !surfaceGoesOn(cx, cy, goesOn)) wgt *= 0.6;
-                keys[k] = e.getKey();
+                keys[k] = e.getLongKey();
                 weights[k] = wgt;
                 total += wgt;
                 k++;
@@ -714,16 +745,18 @@ public final class CanvasTile {
                 if (r <= 0) break;
             }
             blob.add(keys[pick]);
-            chosen.add(new int[]{unpackX(keys[pick]), unpackY(keys[pick])});
+            chosen.add(keys[pick]);
         }
 
         int painted = 0;
-        for (int[] c : chosen) {
-            if (inside(c[0], c[1])) {
-                paint(c[0], c[1], colour, now, lifetime, rng, pattern);
+        for (int j = 0; j < chosen.size(); j++) {
+            long c = chosen.getLong(j);
+            int cx = unpackX(c), cy = unpackY(c);
+            if (inside(cx, cy)) {
+                paint(cx, cy, colour, now, lifetime, rng, pattern);
                 painted++;
             } else if (spill != null) {
-                spill.add(c);
+                spill.add(new int[]{cx, cy});
             }
         }
         if (painted > 0) {
@@ -733,8 +766,8 @@ public final class CanvasTile {
         return painted;
     }
 
-    private void addBlobBeside(Set<Long> blob) {
-        int[] xy = new int[2];
+    private void addBlobBeside(it.unimi.dsi.fastutil.longs.LongOpenHashSet blob) {
+        int[] xy = BESIDE_XY;
         for (int sy = -1; sy <= 1; sy++) {
             for (int sx = -1; sx <= 1; sx++) {
                 if (sx == 0 && sy == 0) continue;
@@ -756,7 +789,8 @@ public final class CanvasTile {
         return asked[side] == 1;
     }
 
-    private void addCandidates(int x, int y, Set<Long> blob, Map<Long, Integer> cand) {
+    private void addCandidates(int x, int y, it.unimi.dsi.fastutil.longs.LongOpenHashSet blob,
+                               it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap cand) {
         for (int d = 0; d < 4; d++) {
             int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0);
             int ny = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
@@ -804,7 +838,7 @@ public final class CanvasTile {
         }
         if (mask != null && !mask[i]) return;
         if (flow != null && !custom && face == Direction.UP && tone[i] != EMPTY && !powder[i] && depth[i] >= MAX_DEPTH) {
-            int[] xy = new int[2];
+            int[] xy = PAINT_XY;
             CanvasTile there = roomAcross(i, xy);
             if (there != null && there != this) {
                 there.paintThin(xy[0], xy[1], colour, now, lifetime, rng, pattern, thinLevel);
@@ -867,10 +901,11 @@ public final class CanvasTile {
     int stampPowder(int px, int py, int n, int colour, int now, int lifetime, RandomSource rng, List<int[]> spill) {
         int before = count;
         List<int[]> cells = new ArrayList<>();
-        Set<Long> blob = new HashSet<>();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet blob = BLOB;
+        blob.clear();
         for (int i = 0; i < tone.length; i++) if (tone[i] != EMPTY) blob.add(pack(i % pw, i / pw));
         if (!blob.contains(pack(px, py))) { blob.add(pack(px, py)); cells.add(new int[]{px, py}); }
-        Map<Long, Integer> cand = new HashMap<>();
+        it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap cand = CANDIDATES;
         int guard = 0;
         double R = Math.max(1.2, Math.sqrt(n) * 0.9);
         while (cells.size() < n && guard++ < n * 8) {
@@ -879,12 +914,12 @@ public final class CanvasTile {
             if (cand.isEmpty()) addCandidates(px, py, blob, cand);
             if (cand.isEmpty()) break;
             long bestKey = 0; double best = -1;
-            for (Map.Entry<Long, Integer> e : cand.entrySet()) {
-                int cx = unpackX(e.getKey()), cy = unpackY(e.getKey());
+            for (it.unimi.dsi.fastutil.longs.Long2IntMap.Entry e : cand.long2IntEntrySet()) {
+                int cx = unpackX(e.getLongKey()), cy = unpackY(e.getLongKey());
                 double dx = cx - px, dy = cy - py;
-                double wgt = (e.getValue() * e.getValue() + 0.2) * Math.exp(-(dx * dx + dy * dy) / (R * R) * 0.8) * (0.5 + rng.nextDouble());
+                double wgt = ((double) e.getIntValue() * e.getIntValue() + 0.2) * Math.exp(-(dx * dx + dy * dy) / (R * R) * 0.8) * (0.5 + rng.nextDouble());
                 if (!inside(cx, cy)) wgt *= 0.6;
-                if (wgt > best) { best = wgt; bestKey = e.getKey(); }
+                if (wgt > best) { best = wgt; bestKey = e.getLongKey(); }
             }
             blob.add(bestKey);
             cells.add(new int[]{unpackX(bestKey), unpackY(bestKey)});

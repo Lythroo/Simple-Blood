@@ -17,6 +17,7 @@ final class MobFace {
     private final int[] born;
     private final int[] life;
     int count;
+    long added;
     int slot = -1;
     boolean dirty;
     int glow;
@@ -60,7 +61,9 @@ final class MobFace {
         rgb[i] = depth[i] == 0 ? colour : com.simpleblood.BloodMix.join(rgb[i], depth[i], colour, units,
                 com.simpleblood.BloodMix.wetness(now, born[i], life[i]), com.simpleblood.BloodMix.spot(x, y, pw * 131 + ph), rng.nextFloat());
         born[i] = now;
-        depth[i] = (byte) Math.min(MAX_DEPTH, depth[i] + units);
+        int deeper = Math.min(MAX_DEPTH, depth[i] + units);
+        added += deeper - depth[i];
+        depth[i] = (byte) deeper;
         dirty = true;
         return true;
     }

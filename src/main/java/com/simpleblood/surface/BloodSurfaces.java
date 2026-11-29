@@ -1519,6 +1519,7 @@ public final class BloodSurfaces {
         for (Move m : moves) {
             if (TILES.get(m.tile().key) == m.tile()) TILES.remove(m.tile().key);
             unindex(m.tile());
+            SavedStains.changed(m.tile().pos);
         }
         for (Move m : moves) {
             CanvasTile t = m.tile();
@@ -2122,10 +2123,15 @@ public final class BloodSurfaces {
         }
         if (flat == null || flatScore[0] > 0.35) return null;
         if (face == Direction.UP && flat.box().maxY <= cauldronWater(state) + 1.0e-3) return null;
-        if (flat.cut() != null && !Block.isShapeFullBlock(com.simpleblood.BlockShapes.collision(state, level, pos))) {
+        if (flat.cut() != null && !glassLike(level, pos, state)) {
             return planeTile(level, pos, state, flat.quad(), create);
         }
         return quadFaceTile(level, pos, state, face, flat.box(), create);
+    }
+
+    private static boolean glassLike(ClientLevel level, BlockPos pos, BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.level.block.HalfTransparentBlock
+                && Block.isShapeFullBlock(com.simpleblood.BlockShapes.collision(state, level, pos));
     }
 
     private static ModelFaces.Face bestFlatFace(ModelFaces faces, Direction face, Vec3 lp, double[] score) {
@@ -2945,7 +2951,8 @@ public final class BloodSurfaces {
     enum Restored {
         RESTORED,
         MERGED,
-        DROPPED
+        DROPPED,
+        HELD
     }
 
     static com.simpleblood.surface.store.SavedTile saveTile(CanvasTile t, int now) {
@@ -2955,7 +2962,8 @@ public final class BloodSurfaces {
         Vec3 c = t.center();
         return new com.simpleblood.surface.store.SavedTile(new com.simpleblood.surface.store.SavedTile.Where(
                 t.key.pos(), t.key.face().ordinal(), t.key.box(), askFace(t).ordinal(), blockId(t.state),
-                c.x, c.y, c.z, (float) t.ox, (float) t.oy, (float) t.oz, (float) t.w, (float) t.h, t.pw, t.ph), pixels);
+                c.x, c.y, c.z, (float) t.ox, (float) t.oy, (float) t.oz, (float) t.w, (float) t.h, t.pw, t.ph,
+                com.simpleblood.surface.store.SavedTile.Where.shapesOf(t.madeDetailed)), pixels);
     }
 
     private static Direction askFace(CanvasTile t) {
@@ -2976,22 +2984,34 @@ public final class BloodSurfaces {
         return Math.abs((float) now - saved) <= Math.max(SAME_FACE, Math.ulp(saved));
     }
 
-    static Restored restore(ClientLevel level, com.simpleblood.surface.store.SavedTile saved, int now) {
+    static Restored restore(ClientLevel level, com.simpleblood.surface.store.SavedTile saved, int now, boolean resize) {
         com.simpleblood.surface.store.SavedTile.Where w = saved.where();
         BlockPos pos = BlockPos.of(w.pos());
         if (!blockId(blockState(level, pos)).equals(w.block())) return Restored.DROPPED;
+        boolean otherShapes = w.shapes() != com.simpleblood.surface.store.SavedTile.Where.SHAPES_UNKNOWN
+                && w.shapes() != com.simpleblood.surface.store.SavedTile.Where.shapesOf(detailed());
         Direction[] dirs = Direction.values();
         CanvasTile.Key key = new CanvasTile.Key(w.pos(), dirs[w.face()], w.box());
         CanvasTile there = TILES.get(key);
         CanvasTile t = there != null && !there.isEmpty() ? there
                 : tileAt(level, pos, dirs[w.hitFace()], new Vec3(w.cx(), w.cy(), w.cz()), true);
-        if (t == null || !t.key.equals(key) || t.pw != w.pw() || t.ph != w.ph()
+        boolean sameKey = t != null && (otherShapes
+                ? t.key.pos() == key.pos() && t.key.face() == key.face()
+                : t.key.equals(key));
+        if (!sameKey
                 || !sameCoordinate(t.ox, w.ox()) || !sameCoordinate(t.oy, w.oy()) || !sameCoordinate(t.oz, w.oz())
                 || !sameCoordinate(t.w, w.w()) || !sameCoordinate(t.h, w.h())) {
-            return Restored.DROPPED;
+            return otherShapes ? Restored.HELD : Restored.DROPPED;
+        }
+        com.simpleblood.surface.store.SavedTile.Pixels pixels = saved.pixels();
+        if (t.pw != w.pw() || t.ph != w.ph()) {
+            if (!resize) return Restored.HELD;
+            pixels = com.simpleblood.surface.store.PixelResampler.resample(pixels, w.pw(), w.ph(), t.pw, t.ph,
+                    (a, b, share) -> com.simpleblood.BloodMix.mix(a, b, share, 0.5f));
+            com.simpleblood.Tally.count("stains.resized");
         }
         boolean live = !t.isEmpty();
-        t.loadPixels(saved.pixels(), now);
+        t.loadPixels(pixels, now);
         if (t.isEmpty()) {
             remove(t);
             return Restored.DROPPED;
@@ -3049,6 +3069,7 @@ public final class BloodSurfaces {
 
     private static void putTile(CanvasTile.Key key, CanvasTile tile) {
         tile.flow = FLOW;
+        tile.madeDetailed = detailed();
         CanvasTile old = TILES.put(key, tile);
         if (old != null && old != tile) unindex(old);
         BY_POS.computeIfAbsent(tile.pos.asLong(), k -> new ArrayList<>(2)).add(tile);

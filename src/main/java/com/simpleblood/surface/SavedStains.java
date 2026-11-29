@@ -69,6 +69,7 @@ public final class SavedStains {
     private static final ConcurrentLinkedQueue<Runnable> RESULTS = new ConcurrentLinkedQueue<>();
     private static final Set<String> REPORTED = new HashSet<>();
     private static int clock;
+    private static StainStore.OtherSizes otherSizes;
     private static boolean unkeyed;
 
     static long chunkKey(int chunkX, int chunkZ) {
@@ -180,9 +181,7 @@ public final class SavedStains {
 
     static void leave(int now) {
         if (worldKey != null) {
-            LongOpenHashSet all = new LongOpenHashSet(KNOWN);
-            all.addAll(READING);
-            all.addAll(UNSAVED);
+            LongOpenHashSet all = new LongOpenHashSet(UNSAVED);
             all.addAll(PARKED.keySet());
             for (CanvasTile t : BloodSurfaces.tiles()) all.add(chunkOf(t.pos));
             write(all, now);
@@ -385,7 +384,10 @@ public final class SavedStains {
                 chunkGone(p.chunk(), now);
                 continue;
             }
-            if (BloodSurfaces.tileCount() >= s.maxTiles) {
+            if (BloodSurfaces.tileCount() >= s.maxTiles && parkedCount() >= maxParked) {
+                keepInFile(p.chunk(), p.tile());
+                com.simpleblood.Tally.count("stains.held.cap");
+            } else if (BloodSurfaces.tileCount() >= s.maxTiles) {
                 park(p.chunk(), p.tile(), now);
             } else {
                 bringBack(level, p.chunk(), p.tile(), now);
@@ -400,9 +402,30 @@ public final class SavedStains {
     }
 
     private static void bringBack(ClientLevel level, long chunk, SavedTile tile, int now) {
-        BloodSurfaces.Restored r = BloodSurfaces.restore(level, tile, now);
+        BloodSurfaces.Restored r = BloodSurfaces.restore(level, tile, now, otherSizes() == StainStore.OtherSizes.RESIZE);
         com.simpleblood.Tally.count("stains." + r.name().toLowerCase(java.util.Locale.ROOT));
         if (r == BloodSurfaces.Restored.DROPPED) UNSAVED.add(chunk);
+        if (r == BloodSurfaces.Restored.HELD) keepInFile(chunk, tile);
+    }
+
+    private static void keepInFile(long chunk, SavedTile tile) {
+        AWAY.computeIfAbsent(chunk, k -> new HashSet<>()).add(faceKeyOf(tile));
+    }
+
+    public static StainStore.OtherSizes otherSizes() {
+        if (otherSizes == null) otherSizes = store().otherSizes();
+        return otherSizes;
+    }
+
+    public static void otherSizes(StainStore.OtherSizes choice) {
+        otherSizes = choice;
+        submit(st -> {
+            try {
+                st.otherSizes(choice);
+            } catch (IOException e) {
+                SimpleBlood.LOGGER.warn("Simple Blood: could not keep the choice for saved blood of other pixel sizes: {}", e.toString());
+            }
+        });
     }
 
     static boolean park(CanvasTile tile, int now) {
@@ -472,6 +495,7 @@ public final class SavedStains {
         if (over <= 0) return;
         Entity camera = mc.getCameraEntity();
         if (camera == null) return;
+        com.simpleblood.Tally.count("stains.cap.pass");
         Vec3 eye = camera.position();
         List<Near> held = parkedByDistance(eye);
         for (CanvasTile t : BloodSurfaces.tiles()) {
@@ -503,7 +527,7 @@ public final class SavedStains {
             if (inChunk == null) continue;
             inChunk.remove(keyOf(t));
             if (inChunk.isEmpty()) PARKED.remove(chunk);
-            AWAY.computeIfAbsent(chunk, k -> new HashSet<>()).add(faceKeyOf(t));
+            keepInFile(chunk, t);
         }
         List<Near> nearest = parkedByDistance(eye);
         for (int i = 0; i < freed && i < nearest.size(); i++) {
@@ -517,8 +541,7 @@ public final class SavedStains {
     }
 
     private static String faceKeyOf(SavedTile t) {
-        SavedTile.Where w = t.where();
-        return StainStore.faceKey(w.pos(), w.face(), w.box());
+        return StainStore.faceKey(t.where());
     }
 
     private record Near(long chunk, Parked parked, CanvasTile tile, double distance) {}
@@ -571,6 +594,10 @@ public final class SavedStains {
         }
         Set<Long> regions = new HashSet<>(replace.keySet());
         regions.addAll(merge.keySet());
+        if (com.simpleblood.Tally.ON) {
+            for (Map<Long, List<SavedTile>> m : replace.values()) com.simpleblood.Tally.add("stains.chunk.written", m.size());
+            for (Map<Long, List<SavedTile>> m : merge.values()) com.simpleblood.Tally.add("stains.chunk.written", m.size());
+        }
         for (long region : regions) {
             Path file = store().regionFile(worldKey, dimension, chunkX(region), chunkZ(region));
             Map<Long, List<SavedTile>> r = replace.getOrDefault(region, Map.of()), m = merge.getOrDefault(region, Map.of());
@@ -623,14 +650,11 @@ public final class SavedStains {
         return store().regionFile(worldKey, dimension, chunkX(region), chunkZ(region));
     }
 
-    public static boolean worldHasBlood() {
+    public static boolean anyBloodSaved() {
         if (BloodSurfaces.tileCount() > 0 || !PARKED.isEmpty()) return true;
-        Minecraft mc = Minecraft.getInstance();
-        String w = worldKey != null ? worldKey : mc.level != null ? worldKeyOf(mc) : null;
-        if (w == null) return false;
-        Path dir = store().worldDir(w);
+        Path dir = store().root();
         if (!java.nio.file.Files.isDirectory(dir)) return false;
-        try (java.util.stream.Stream<Path> walk = java.nio.file.Files.walk(dir, 2)) {
+        try (java.util.stream.Stream<Path> walk = java.nio.file.Files.walk(dir, 3)) {
             return walk.anyMatch(p -> p.getFileName().toString().endsWith(".bin"));
         } catch (IOException | java.io.UncheckedIOException e) {
             return true;

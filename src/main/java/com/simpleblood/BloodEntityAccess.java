@@ -14,4 +14,6 @@ public interface BloodEntityAccess {
     void simpleblood$flushPendingHit();
 
     boolean simpleblood$settleEventWithoutHealth();
+
+    boolean simpleblood$hurtSeen();
 }

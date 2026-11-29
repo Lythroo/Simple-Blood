@@ -553,12 +553,12 @@ public final class BloodConfigScreen extends Screen implements Pages.Host {
         });
     }
 
-    private boolean restoreReshapes() {
-        if (backup == null) return false;
+    private TileShapeChange.Reshape restoreReshapes() {
+        if (backup == null) return TileShapeChange.Reshape.NONE;
         try {
             return TileShapeChange.reshapes(config(), GSON.fromJson(backup, SimpleBloodConfig.class));
         } catch (RuntimeException e) {
-            return false;
+            return TileShapeChange.Reshape.NONE;
         }
     }
 
