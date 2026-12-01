@@ -69,7 +69,7 @@ public final class Coughing {
         fit.seen = tick;
         float frequency = s.frequency / 100f;
         if (fit.nextAt < 0) {
-            fit.nextAt = tick + CoughTiming.gapTicks(severity, frequency, RNG.nextFloat()) / 3;
+            fit.nextAt = tick + CoughTiming.firstFitTicks(RNG.nextFloat());
             return;
         }
         if (tick < fit.nextAt) return;

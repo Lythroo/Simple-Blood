@@ -73,6 +73,8 @@ public final class CanvasTile {
     final boolean custom;
     double nx, ny, nz;
     private boolean[] mask;
+    private boolean[] cut;
+    private int cutW, cutH;
     CanvasTile twin;
     Vec3 swayPivot, swayAxis;
     Slope slope;
@@ -207,6 +209,9 @@ public final class CanvasTile {
         this.lastTouched = src.lastTouched;
         this.nx = src.nx; this.ny = src.ny; this.nz = src.nz;
         this.mask = src.mask == null ? null : src.mask.clone();
+        this.cut = src.cut == null ? null : src.cut.clone();
+        this.cutW = src.cutW;
+        this.cutH = src.cutH;
         this.swayPivot = src.swayPivot == null ? null : src.swayPivot.add(dx, dy, dz);
         this.swayAxis = src.swayAxis;
         this.ox = src.ox + dx; this.oy = src.oy + dy; this.oz = src.oz + dz;
@@ -297,7 +302,48 @@ public final class CanvasTile {
 
     public int drawnAt(int px, int py) {
         if (image == null || !inside(px, py)) return 0;
-        return Pixels.alpha(image, px, py) << 24 | (Pixels.rgb(image, px, py) & 0xFFFFFF);
+        int ix = px, iy = py;
+        if (cut != null) {
+            ix = px * cutW / pw;
+            iy = py * cutH / ph;
+            search:
+            for (int y = iy; y < (py + 1) * cutH / ph; y++) {
+                for (int x = px * cutW / pw; x < (px + 1) * cutW / pw; x++) {
+                    if (cut[y * cutW + x]) { ix = x; iy = y; break search; }
+                }
+            }
+        }
+        return Pixels.alpha(image, ix, iy) << 24 | (Pixels.rgb(image, ix, iy) & 0xFFFFFF);
+    }
+
+    void cutTo(boolean[] texels, int w, int h) {
+        if (texels == null || texels.length != w * h || w < pw || h < ph || (w == pw && h == ph)
+                || w > BloodCanvasAtlas.TILE || h > BloodCanvasAtlas.TILE || image != null) return;
+        cut = texels;
+        cutW = w;
+        cutH = h;
+    }
+
+    public int imageAlpha(int ix, int iy) {
+        if (image == null || ix < 0 || iy < 0 || ix >= imageWidth() || iy >= imageHeight()) return 0;
+        return Pixels.alpha(image, ix, iy);
+    }
+
+    boolean hasTextureHoles() { return custom && mask != null; }
+
+    int imageWidth() { return cut == null ? pw : cutW; }
+    int imageHeight() { return cut == null ? ph : cutH; }
+
+    private void put(NativeImage img, int x, int y, int abgr) {
+        if (cut == null) {
+            Pixels.setAbgr(img, x, y, abgr);
+            return;
+        }
+        for (int fy = y * cutH / ph; fy < (y + 1) * cutH / ph; fy++) {
+            for (int fx = x * cutW / pw; fx < (x + 1) * cutW / pw; fx++) {
+                Pixels.setAbgr(img, fx, fy, cut[fy * cutW + fx] ? abgr : 0);
+            }
+        }
     }
 
     public int wetCount(int now) {
@@ -493,12 +539,25 @@ public final class CanvasTile {
         dirty = true;
     }
 
-    List<int[]> snapshot() {
-        List<int[]> out = new ArrayList<>(Math.max(0, count));
+    static float landingShare;
+
+    float lifeShare(int px, int py, int now) {
+        int i = py * pw + px;
+        return Math.min(1f, Math.max(0f, (now - born[i]) / (float) Math.max(1, span(i))));
+    }
+
+    boolean fallsWhenBroken(int px, int py, int now) {
+        int i = py * pw + px;
+        return tone[i] != EMPTY && (powder[i] || lifeShare(px, py, now) < WET_WHILE);
+    }
+
+    List<int[]> fallingSnapshot(int now) {
+        List<int[]> out = new ArrayList<>();
         for (int i = 0; i < tone.length; i++) {
-            if (tone[i] != EMPTY) out.add(new int[]{i % pw, i / pw, rgb[i], depth[i], powder[i] ? 1 : 0});
+            int px = i % pw, py = i / pw;
+            if (!fallsWhenBroken(px, py, now)) continue;
+            out.add(new int[]{px, py, rgb[i], depth[i], powder[i] ? 1 : 0, Math.round(1000 * lifeShare(px, py, now))});
         }
-        count = out.size();
         return out;
     }
 
@@ -855,14 +914,15 @@ public final class CanvasTile {
         if (tone[i] == EMPTY) {
             count++;
             depth[i] = 1;
-            born[i] = now;
             life[i] = lifeFor(lifetime, rng);
+            born[i] = now - Math.round(landingShare * span(i));
         } else {
             mixed = com.simpleblood.BloodMix.join(rgb[i], depth[i], colour, 1,
                     com.simpleblood.BloodMix.wetness(now, born[i], span(i)), spot(px, py, 0), rng.nextFloat());
             depth[i] = (byte) Math.min(MAX_DEPTH, depth[i] + 1);
             if (lastsForever(lifetime) && !forever(i)) life[i] = lifeFor(lifetime, rng);
-            born[i] = Math.max(born[i], now - span(i) / 4);
+            int back = landingShare > 0.25f ? Math.round(landingShare * span(i)) : span(i) / 4;
+            born[i] = Math.max(born[i], now - back);
         }
         thin[i] = (byte) Math.max(0, Math.min(3, thinLevel));
         powder[i] = false;
@@ -1458,10 +1518,10 @@ public final class CanvasTile {
             if (slot < 0) return false;
         }
         if (image == null) {
-            image = new NativeImage(pw, ph, true);
+            image = new NativeImage(imageWidth(), imageHeight(), true);
         }
         if (spec == null && atlas.wantsSpecular()) {
-            spec = new NativeImage(pw, ph, true);
+            spec = new NativeImage(imageWidth(), imageHeight(), true);
         }
         View view = view(custom ? null : lookup, now);
         boolean puddle = !custom && face == Direction.UP && view.filledCount > 2;
@@ -1473,9 +1533,9 @@ public final class CanvasTile {
         boolean snow = state != null && BloodSurfaces.isSnow(state);
         for (int i = 0; i < tone.length; i++) {
             int x = i % pw, y = i / pw;
-            if (spec != null) Pixels.setAbgr(spec, x, y, 0);
+            if (spec != null) put(spec, x, y, 0);
             if (tone[i] == EMPTY) {
-                Pixels.setAbgr(image, x, y, 0);
+                put(image, x, y, 0);
                 continue;
             }
             int age = now - born[i];
@@ -1484,7 +1544,7 @@ public final class CanvasTile {
                 int c = rgb[i];
                 float alpha = opacity;
                 if (agePct > 0.6f) alpha *= 1.0f - (agePct - 0.6f) / 0.4f;
-                Pixels.setAbgr(image, x, y, Pixels.packAbgr((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, clamp((int) (alpha * 255))));
+                put(image, x, y, Pixels.packAbgr((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, clamp((int) (alpha * 255))));
                 continue;
             }
             int t = tone[i];
@@ -1540,9 +1600,9 @@ public final class CanvasTile {
             }
             if (snow) alpha = Math.min(opacity, alpha * 1.35f);
             if (shade > 0.75f) alpha *= 1.0f - Math.min(1f, (shade - 0.75f) / 0.25f);
-            Pixels.setAbgr(image, x, y, Pixels.packAbgr(r, g, b, clamp((int) (alpha * 255))));
+            put(image, x, y, Pixels.packAbgr(r, g, b, clamp((int) (alpha * 255))));
             if (spec != null && !snow && !(swayPivot != null && state.getBlock() instanceof net.minecraft.world.level.block.AbstractBannerBlock)) {
-                Pixels.setAbgr(spec, x, y, wetSpecular(deep, thin[i], dry));
+                put(spec, x, y, wetSpecular(deep, thin[i], dry));
             }
         }
         glow = count == 0 ? 0 : Math.round(15f * Math.min(1f, glowSum / count));

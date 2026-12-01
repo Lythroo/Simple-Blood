@@ -110,6 +110,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
         clearCarry();
         spawnCarried.remove();
         spawnVanishes.remove();
+        spawnLifeShare.remove();
         spawnPieceColour.remove();
         spawnThrown.remove();
         spawnSpeedScale.remove();
@@ -124,6 +125,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
     }
 
     private static final ThreadLocal<Boolean> spawnVanishes = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Float> spawnLifeShare = ThreadLocal.withInitial(() -> 0f);
 
     private static final ThreadLocal<Boolean> spawnThrown = ThreadLocal.withInitial(() -> false);
 
@@ -193,6 +195,10 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
 
     public static void setVanishOnLanding(boolean vanish) {
         spawnVanishes.set(vanish);
+    }
+
+    public static void setLifeShare(float share) {
+        spawnLifeShare.set(share);
     }
 
     public static void setShouldDespawnInWater(boolean shouldDespawn) {
@@ -373,6 +379,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
     boolean splash;
     private final boolean mayPaint;
     private final boolean vanishes;
+    private final float lifeShare;
     protected float landingScale = 1f;
     private boolean stainBySize;
     protected final com.simpleblood.BloodKind kind;
@@ -445,6 +452,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
         this.glows = spawnGlows.get();
         this.mayPaint = spawnPaintsSurfaces.get();
         this.vanishes = spawnVanishes.get();
+        this.lifeShare = spawnLifeShare.get();
         this.chainDepth = runoffDepth.get();
         this.carriedPixels = spawnCarried.get();
         this.floorY = spawnFloorY.get();
@@ -775,7 +783,6 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
 
         if (!blocked && !isOnGround && kind.paintsSurfaces() && mayPaint && !vanishes && SimpleBloodClient.getConfig().surfaces.enabled) {
             BlockPos here = BlockPos.containing(x, y, z);
-            boolean entered = !here.equals(BlockPos.containing(prevX, prevY, prevZ)) || age == 1;
             BlockState hereState = level.getBlockState(here);
             boolean thin = false;
             if (hereState.isAir()) {
@@ -785,7 +792,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
             } else if (BloodSurfaces.isHandDrawn(hereState) || BloodSurfaces.hasTiltedFaces(hereState)) {
                 thin = true;
             } else if (com.simpleblood.BlockShapes.collision(hereState, level, here).isEmpty()) {
-                thin = entered && BloodSurfaces.isCrossModel(hereState) && !BloodSurfaces.sways(hereState);
+                thin = BloodSurfaces.isCrossModel(hereState) && !BloodSurfaces.sways(hereState);
             }
             if (!thin && BloodSurfaces.movingBodiesCross(level, new Vec3(prevX, prevY, prevZ), new Vec3(x, y, z))) {
                 thin = true;
@@ -1045,10 +1052,10 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
         BloodSurfaces.Hit landed = hit;
         if (!RenderThread.on()) {
             com.simpleblood.Tally.count("drop.later");
-            BloodSurfaces.depositLater(level, landed, colour, pixels, travel, powder, result -> landedSound(landed, result));
+            BloodSurfaces.depositLater(level, landed, colour, pixels, travel, powder, lifeShare, result -> landedSound(landed, result));
             return true;
         }
-        int result = BloodSurfaces.deposit(level, hit, colour, pixels, travel, powder);
+        int result = BloodSurfaces.depositAged(level, hit, colour, pixels, travel, powder, lifeShare);
         landedSound(hit, result);
         return result != BloodSurfaces.NOTHING;
     }

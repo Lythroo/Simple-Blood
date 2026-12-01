@@ -31,6 +31,13 @@ class CoughTimingTest {
     }
 
     @Test
+    void firstFitWithinASecond() {
+        assertEquals(CoughTiming.FIRST_FIT_MIN_TICKS, CoughTiming.firstFitTicks(0f));
+        assertEquals(CoughTiming.FIRST_FIT_MAX_TICKS, CoughTiming.firstFitTicks(1f));
+        assertTrue(CoughTiming.FIRST_FIT_MAX_TICKS <= 20);
+    }
+
+    @Test
     void gapNeverBelowTheFloor() {
         assertEquals(CoughTiming.MIN_GAP_TICKS, CoughTiming.gapTicks(1f, 100f, 0f));
         assertTrue(CoughTiming.gapTicks(1f, 0f, 0f) > 0);

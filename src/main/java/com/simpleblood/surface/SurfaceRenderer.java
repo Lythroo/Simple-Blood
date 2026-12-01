@@ -174,7 +174,7 @@ public final class SurfaceRenderer {
         double vxh = v.x * h2, vyh = v.y * h2, vzh = v.z * h2;
 
         float u0 = BloodCanvasAtlas.u0(t.slot), v0 = BloodCanvasAtlas.v0(t.slot);
-        float u1 = u0 + t.pw * texel, v1 = v0 + t.ph * texel;
+        float u1 = u0 + t.imageWidth() * texel, v1 = v0 + t.imageHeight() * texel;
 
         double cxv = u.y * v.z - u.z * v.y, cyv = u.z * v.x - u.x * v.z, czv = u.x * v.y - u.y * v.x;
         boolean flip = (cxv * nx + cyv * ny + czv * nz) < 0;

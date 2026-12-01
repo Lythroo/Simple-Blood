@@ -44,13 +44,14 @@ public final class BloodSurfaces {
     private static ClientLevel trackedLevel;
     private static int now;
 
-    private record Deferred(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, IntConsumer after) {}
+    private record Deferred(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, float share, IntConsumer after) {}
 
     private static final ConcurrentLinkedQueue<Deferred> PENDING = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger pendingCount = new AtomicInteger();
     private static final int MAX_PENDING = 4096;
 
     private static final double MAX_FALL = 10.0;
+    private static final double DROP_RADIUS = 0.04;
     private static final int MAX_FLOW_DEPTH = 5;
 
     private BloodSurfaces() {}
@@ -381,6 +382,11 @@ public final class BloodSurfaces {
         if (sways(state)) return null;
         if (isHandDrawn(state)) return SignFaces.clip(level, state, pos, from, to);
         if (!detailed() && (SignFaces.applies(state) || BlockToneSampler.isCrossModel(state))) return null;
+        if (BlockToneSampler.isCrossModel(state) && com.simpleblood.BlockShapes.collision(state, level, pos).isEmpty()) {
+            Vec3 base = Vec3.atLowerCornerOf(pos).add(modelOffset(level, pos, state));
+            Vec3 at = BlockToneSampler.bladeContact(state, from.subtract(base), to.subtract(base), DROP_RADIUS);
+            return at == null ? null : new Hit(pos, Direction.UP, at.add(base));
+        }
         VoxelShape shape = com.simpleblood.BlockShapes.outline(state, level, pos);
         if (shape.isEmpty()) return null;
         ModelFaces faces = modelFaces(state, shape);
@@ -432,6 +438,17 @@ public final class BloodSurfaces {
 
     public static final int NOTHING = 0, ONTO_SURFACE = 1, INTO_PUDDLE = 2;
 
+    public static int depositAged(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, float share) {
+        if (share <= 0f) return deposit(level, hit, colour, pixels, travel, powder);
+        float before = CanvasTile.landingShare;
+        CanvasTile.landingShare = share;
+        try {
+            return deposit(level, hit, colour, pixels, travel, powder);
+        } finally {
+            CanvasTile.landingShare = before;
+        }
+    }
+
     public static int deposit(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder) {
         if (com.simpleblood.Capture.active()) {
             if (hit != null && pixels > 0) com.simpleblood.Capture.paint(hit, pixels);
@@ -445,7 +462,7 @@ public final class BloodSurfaces {
             return NOTHING;
         }
         if (!RenderThread.on()) {
-            depositLater(level, hit, colour, pixels, travel, powder, null);
+            depositLater(level, hit, colour, pixels, travel, powder, CanvasTile.landingShare, null);
             return ONTO_SURFACE;
         }
         if (!powder && inCauldronWater(level, hit.point().x, hit.point().y, hit.point().z)) {
@@ -479,11 +496,36 @@ public final class BloodSurfaces {
             }
             return result;
         }
-        stampAt(level, tile, hit.onPaint(), colour, pixels, 0, travel);
+        int passed = hit.part() < 0 && pixels >= 2 && lettingThrough(level, tile) ? pixels / 2 : 0;
+        stampAt(level, tile, hit.onPaint(), colour, pixels - passed, 0, travel);
+        if (passed > 0) passThrough(level, tile, hit.point(), colour, passed);
         return result;
     }
 
+    private static final double PASS_DROP_HEIGHT = 0.3;
+
+    private static boolean lettingThrough(ClientLevel level, CanvasTile tile) {
+        return tile.hasTextureHoles() && !isHandDrawn(tile.state) && tile.swayPivot == null
+                && com.simpleblood.BlockShapes.collision(tile.state, level, tile.pos).isEmpty();
+    }
+
+    private static void passThrough(ClientLevel level, CanvasTile tile, Vec3 at, int colour, int pixels) {
+        Vec3 start = at.add(tile.nx * 0.02, -0.02, tile.nz * 0.02);
+        Hit below = trace(level, start, start.add(0, -MAX_FALL, 0));
+        if (below == null) return;
+        com.simpleblood.Tally.count("plant.through");
+        if (start.y - below.point().y > PASS_DROP_HEIGHT) {
+            BloodParticle.spawnDroplet(level, start.x, start.y, start.z, colour, pixels, start.y - MAX_FALL);
+        } else {
+            deposit(level, below, colour, pixels, new Vec3(0, -1, 0), false);
+        }
+    }
+
     public static void depositLater(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, IntConsumer after) {
+        depositLater(level, hit, colour, pixels, travel, powder, 0f, after);
+    }
+
+    public static void depositLater(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, float share, IntConsumer after) {
         if (hit == null || level == null || !com.simpleblood.Guard.ok(com.simpleblood.Guard.Part.SURFACES)) {
             com.simpleblood.Tally.count("drop.later.refused");
             return;
@@ -493,7 +535,7 @@ public final class BloodSurfaces {
             com.simpleblood.Tally.count("drop.later.full");
             return;
         }
-        PENDING.add(new Deferred(level, hit, colour, pixels, travel, powder, after));
+        PENDING.add(new Deferred(level, hit, colour, pixels, travel, powder, share, after));
     }
 
     private static void drainPending(ClientLevel level) {
@@ -504,7 +546,7 @@ public final class BloodSurfaces {
                 com.simpleblood.Tally.count("drop.later.otherlevel");
                 continue;
             }
-            int result = deposit(d.level(), d.hit(), d.colour(), d.pixels(), d.travel(), d.powder());
+            int result = depositAged(d.level(), d.hit(), d.colour(), d.pixels(), d.travel(), d.powder(), d.share());
             com.simpleblood.Tally.count(result == NOTHING ? "drop.later.nothing" : "drop.later.painted");
             if (d.after() != null) d.after().accept(result);
         }
@@ -1742,6 +1784,11 @@ public final class BloodSurfaces {
         ph = Math.min(BloodCanvasAtlas.TILE, ph);
         boolean[] mask = BlockToneSampler.alphaMask(quad.sprite(), minU, maxU, minV, maxV, pw, ph);
         CanvasTile tile = new CanvasTile(key, pos, state, origin, u, v, w, h, res, now, mask, pw, ph);
+        if (mask != null) {
+            int tw = Math.min(BloodCanvasAtlas.TILE, Math.max(1, Math.round((maxU - minU) * size[0])));
+            int th = Math.min(BloodCanvasAtlas.TILE, Math.max(1, Math.round((maxV - minV) * size[1])));
+            if (tw > pw || th > ph) tile.cutTo(BlockToneSampler.alphaMask(quad.sprite(), minU, maxU, minV, maxV, tw, th), tw, th);
+        }
         Vec3 c0 = quad.corners()[0], c1 = quad.corners()[1], c2 = quad.corners()[2];
         Vec3 geom = c1.subtract(c0).cross(c2.subtract(c0));
         if (geom.lengthSqr() > 1e-8 && geom.dot(new Vec3(tile.nx, tile.ny, tile.nz)) < 0) {
@@ -2162,6 +2209,42 @@ public final class BloodSurfaces {
         return t == null ? 0 : Math.round(t.amount * 1000);
     }
 
+    public static int drawnOnSeeThrough(ClientLevel level, CanvasTile t) {
+        if (isHandDrawn(t.state) || isPartTile(t)) return 0;
+        Vec3 base = Vec3.atLowerCornerOf(t.pos).add(modelOffset(level, t.pos, t.state));
+        Vec3 n = new Vec3(t.nx, t.ny, t.nz);
+        int iw = t.imageWidth(), ih = t.imageHeight(), count = 0;
+        for (int iy = 0; iy < ih; iy++) {
+            for (int ix = 0; ix < iw; ix++) {
+                if (t.imageAlpha(ix, iy) == 0) continue;
+                double a = (ix + 0.5) / iw, b = (iy + 0.5) / ih;
+                Vec3 p = new Vec3(t.ox + t.ux * a * t.w + t.vx * b * t.h, t.oy + t.uy * a * t.w + t.vy * b * t.h,
+                        t.oz + t.uz * a * t.w + t.vz * b * t.h).subtract(base);
+                if (BlockToneSampler.seenAt(t.state, p, n) == 0) count++;
+            }
+        }
+        return count;
+    }
+
+    public static float[] topFaceAge(BlockPos pos) {
+        List<CanvasTile> on = BY_POS.get(pos.asLong());
+        int n = 0;
+        float sum = 0;
+        if (on != null) {
+            for (CanvasTile t : on) {
+                if (t.face != Direction.UP || t.custom) continue;
+                for (int py = 0; py < t.ph; py++) {
+                    for (int px = 0; px < t.pw; px++) {
+                        if (!t.filled(px, py)) continue;
+                        n++;
+                        sum += t.lifeShare(px, py, now);
+                    }
+                }
+            }
+        }
+        return new float[]{n, n == 0 ? 0 : sum / n};
+    }
+
     public static int bloodOnSeeThrough(ClientLevel level, CanvasTile t) {
         if (isHandDrawn(t.state) || isPartTile(t)) return 0;
         Vec3 base = Vec3.atLowerCornerOf(t.pos).add(modelOffset(level, t.pos, t.state));
@@ -2402,10 +2485,10 @@ public final class BloodSurfaces {
             if (below != null && below.face() == Direction.UP) {
                 double dist = c.y - below.point().y;
                 int landTick = now + (int) (4 + 4 * Math.sqrt(Math.max(0.25, dist)));
-                List<int[]> snap = tile.snapshot();
+                List<int[]> snap = tile.fallingSnapshot(now);
                 if (snap.isEmpty()) return;
                 FALLING.add(new FallingShape(snap, tile, below.point(), landTick));
-                int drops = Math.min(6, Math.max(1, count / 8));
+                int drops = Math.min(6, Math.max(1, snap.size() / 8));
                 BloodParticle.setVanishOnLanding(true);
                 try {
                     for (int i = 0; i < drops; i++) {
@@ -2420,16 +2503,26 @@ public final class BloodSurfaces {
             }
         }
 
-        int group = Math.max(1, (int) Math.ceil(count / 8.0));
+        int wet = 0;
+        for (int py = 0; py < tile.ph; py++) {
+            for (int px = 0; px < tile.pw; px++) if (tile.fallsWhenBroken(px, py, now)) wet++;
+        }
+        if (wet == 0) return;
+        int group = Math.max(1, (int) Math.ceil(wet / 8.0));
         int carried = Math.min(tile.res / 2, group);
         double floorY = tile.oy - MAX_FALL;
         int seen = 0;
         for (int py = 0; py < tile.ph; py++) {
             for (int px = 0; px < tile.pw; px++) {
-                if (!tile.filled(px, py)) continue;
+                if (!tile.fallsWhenBroken(px, py, now)) continue;
                 if (seen++ % group != 0) continue;
                 Vec3 p = tile.pixelCenter(px, py);
-                BloodParticle.spawnDroplet(level, p.x, p.y, p.z, tile.colourAt(px, py), carried, floorY);
+                BloodParticle.setLifeShare(tile.lifeShare(px, py, now));
+                try {
+                    BloodParticle.spawnDroplet(level, p.x, p.y, p.z, tile.colourAt(px, py), carried, floorY);
+                } finally {
+                    BloodParticle.setLifeShare(0f);
+                }
             }
         }
     }
@@ -2481,8 +2574,13 @@ public final class BloodSurfaces {
                 if (px.length > 4 && px[4] == 1) {
                     target.paintPowder(tx, ty, px[2], now, lifetime, RNG);
                 } else {
-                    for (int u = 0; u < Math.max(1, px[3]); u++) {
-                        target.paint(tx, ty, px[2], now, lifetime, RNG, pattern);
+                    CanvasTile.landingShare = px.length > 5 ? px[5] / 1000f : 0f;
+                    try {
+                        for (int u = 0; u < Math.max(1, px[3]); u++) {
+                            target.paint(tx, ty, px[2], now, lifetime, RNG, pattern);
+                        }
+                    } finally {
+                        CanvasTile.landingShare = 0f;
                     }
                 }
                 if (centre == null) centre = target;
@@ -3089,6 +3187,24 @@ public final class BloodSurfaces {
         }
         SavedStains.wipe();
         dropAll();
+    }
+
+    public static int clearAround(Vec3 at, double radius) {
+        double r2 = radius * radius;
+        List<CanvasTile> gone = new ArrayList<>();
+        for (CanvasTile tile : TILES.values()) {
+            if (Vec3.atCenterOf(tile.pos).distanceToSqr(at) <= r2) gone.add(tile);
+        }
+        for (CanvasTile tile : gone) remove(tile);
+        return gone.size();
+    }
+
+    public static int clearBlock(BlockPos pos) {
+        List<CanvasTile> on = BY_POS.get(pos.asLong());
+        if (on == null || on.isEmpty()) return 0;
+        List<CanvasTile> gone = new ArrayList<>(on);
+        for (CanvasTile tile : gone) remove(tile);
+        return gone.size();
     }
 
     public static void unloadAll() {

@@ -198,6 +198,53 @@ final class BlockToneSampler {
         return out;
     }
 
+    private static final double BLADE_STEP = 1.0 / 16.0;
+
+    static Vec3 bladeContact(BlockState state, Vec3 p0, Vec3 p1, double radius) {
+        Vec3 move = p1.subtract(p0);
+        double len = move.length();
+        Vec3 best = null;
+        double bestT = Double.MAX_VALUE;
+        for (QuadInfo q : allQuads(state)) {
+            Vec3[] c = q.corners();
+            Vec3 e1 = c[1].subtract(c[0]), e3 = c[3].subtract(c[0]);
+            Vec3 qn = e1.cross(e3);
+            if (qn.lengthSqr() < 1.0e-12 || e1.lengthSqr() < 1.0e-8 || e3.lengthSqr() < 1.0e-8) continue;
+            qn = qn.normalize();
+            double d0 = p0.subtract(c[0]).dot(qn), d1 = p1.subtract(c[0]).dot(qn);
+            double tIn, tOut;
+            if (Math.abs(d1 - d0) < 1.0e-9) {
+                if (Math.abs(d0) > radius) continue;
+                tIn = 0;
+                tOut = 1;
+            } else {
+                double ta = (radius - d0) / (d1 - d0), tb = (-radius - d0) / (d1 - d0);
+                tIn = Math.max(0, Math.min(ta, tb));
+                tOut = Math.min(1, Math.max(ta, tb));
+                if (tIn > tOut) continue;
+            }
+            if (tIn >= bestT) continue;
+            int steps = Math.max(1, (int) Math.ceil((tOut - tIn) * len / BLADE_STEP));
+            for (int s = 0; s <= steps; s++) {
+                double t = tIn + (tOut - tIn) * s / steps;
+                if (t >= bestT) break;
+                Vec3 p = p0.add(move.scale(t));
+                Vec3 on = p.subtract(qn.scale(p.subtract(c[0]).dot(qn)));
+                Vec3 d = on.subtract(c[0]);
+                double a = d.dot(e1) / e1.lengthSqr(), b = d.dot(e3) / e3.lengthSqr();
+                if (a < 0 || a > 1 || b < 0 || b > 1) continue;
+                double u = q.u()[0] + a * (q.u()[1] - q.u()[0]) + b * (q.u()[3] - q.u()[0]);
+                double v = q.v()[0] + a * (q.v()[1] - q.v()[0]) + b * (q.v()[3] - q.v()[0]);
+                if (alphaAt(q.sprite(), u, v) >= 16) {
+                    best = on;
+                    bestT = t;
+                    break;
+                }
+            }
+        }
+        return best;
+    }
+
     static int seenAt(BlockState state, Vec3 lp, Vec3 n) {
         int result = -1;
         for (QuadInfo q : allQuads(state)) {

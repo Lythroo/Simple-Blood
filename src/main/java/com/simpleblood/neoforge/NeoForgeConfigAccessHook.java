@@ -21,7 +21,19 @@ final class NeoForgeConfigAccessHook {
                             com.simpleblood.Guard.run(com.simpleblood.Guard.Part.OTHER, "clearing blood on blocks", BloodSurfaces::clear);
                             ctx.getSource().sendSuccess(() -> Component.translatable("simpleblood.command.cleared"), false);
                             return 1;
-                        }))
+                        })
+                                .then(Commands.literal("look").executes(ctx -> {
+                                    Component said = com.simpleblood.BloodClearing.clearLooking(net.minecraft.client.Minecraft.getInstance());
+                                    ctx.getSource().sendSuccess(() -> said, false);
+                                    return 1;
+                                }))
+                                .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(
+                                        com.simpleblood.BloodClearing.MIN_RADIUS, com.simpleblood.BloodClearing.MAX_RADIUS)).executes(ctx -> {
+                                    Component said = com.simpleblood.BloodClearing.clearAround(net.minecraft.client.Minecraft.getInstance(),
+                                            com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "radius"));
+                                    ctx.getSource().sendSuccess(() -> said, false);
+                                    return 1;
+                                })))
                         .then(Commands.literal("reset").executes(ctx -> {
                             com.simpleblood.Guard.reset();
                             ctx.getSource().sendSuccess(() -> Component.translatable("simpleblood.command.reset"), false);
@@ -54,7 +66,19 @@ final class NeoForgeConfigAccessHook {
                             com.simpleblood.Guard.run(com.simpleblood.Guard.Part.OTHER, "clearing blood on blocks", BloodSurfaces::clear);
                             ctx.getSource().sendSuccess(() -> Component.translatable("simpleblood.command.cleared"), false);
                             return 1;
-                        }))
+                        })
+                                .then(Commands.literal("look").executes(ctx -> {
+                                    Component said = com.simpleblood.BloodClearing.clearLooking(net.minecraft.client.Minecraft.getInstance());
+                                    ctx.getSource().sendSuccess(() -> said, false);
+                                    return 1;
+                                }))
+                                .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(
+                                        com.simpleblood.BloodClearing.MIN_RADIUS, com.simpleblood.BloodClearing.MAX_RADIUS)).executes(ctx -> {
+                                    Component said = com.simpleblood.BloodClearing.clearAround(net.minecraft.client.Minecraft.getInstance(),
+                                            com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "radius"));
+                                    ctx.getSource().sendSuccess(() -> said, false);
+                                    return 1;
+                                })))
                         .then(Commands.literal("reset").executes(ctx -> {
                             com.simpleblood.Guard.reset();
                             ctx.getSource().sendSuccess(() -> Component.translatable("simpleblood.command.reset"), false);

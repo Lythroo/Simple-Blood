@@ -1081,6 +1081,23 @@ public final class MobBlood {
         clearCoats();
     }
 
+    public static boolean clearCoatOf(int entityId) {
+        MobCoat coat = COATS.remove(entityId);
+        if (coat == null) return false;
+        coat.dispose(BloodCanvasAtlas.exists() ? BloodCanvasAtlas.get() : null);
+        return true;
+    }
+
+    public static int clearCoatsAround(ClientLevel level, Vec3 at, double radius) {
+        List<Integer> near = new ArrayList<>();
+        for (MobCoat coat : COATS.values()) {
+            Entity e = level.getEntity(coat.entityId);
+            if (e != null && e.position().add(0, e.getBbHeight() * 0.5, 0).distanceToSqr(at) <= radius * radius) near.add(coat.entityId);
+        }
+        for (int id : near) clearCoatOf(id);
+        return near.size();
+    }
+
     private static void clearCoats() {
         if (COATS.isEmpty()) return;
         BloodCanvasAtlas atlas = BloodCanvasAtlas.exists() ? BloodCanvasAtlas.get() : null;

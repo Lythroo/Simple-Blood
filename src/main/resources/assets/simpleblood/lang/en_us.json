@@ -628,6 +628,11 @@
   "simpleblood.error.toast_title": "Simple Blood: error",
   "simpleblood.error.toast_text": "See %s",
   "simpleblood.command.cleared": "All clean.",
+  "simpleblood.command.cleared.block": "Wiped the blood off that block.",
+  "simpleblood.command.cleared.mob": "Wiped the blood off %s.",
+  "simpleblood.command.cleared.nothing": "No blood there.",
+  "simpleblood.command.cleared.miss": "Look at a block or a mob first.",
+  "simpleblood.command.cleared.around": "Wiped the blood off %s faces and %s bodies within %s blocks.",
   "simpleblood.command.reset": "Simple Blood: everything back on.",
   "simpleblood.known_issue.prefix": "[Simple Blood] ",
   "simpleblood.known_issue.mod": "%s: "
