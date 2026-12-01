@@ -32,7 +32,8 @@ public final class MobBlood {
 
     private static final Map<Integer, MobCoat> COATS = new HashMap<>();
     static final boolean RAGDOLL_MODELS = com.simpleblood.Platform.modIds().contains("ragdollified")
-            || com.simpleblood.Platform.modIds().contains("saros_ragdoll");
+            || com.simpleblood.Platform.modIds().contains("saros_ragdoll")
+            || com.simpleblood.Platform.modIds().contains(com.simpleblood.compat.RealisticDeath.MOD);
     private static final RandomSource RNG = RandomSource.create();
     private static final int MAX_COATS = 96;
     private static int now;
@@ -128,6 +129,18 @@ public final class MobBlood {
         return COATS.containsKey(entityId);
     }
 
+    private static int nextDetachedId = 0x7F000000;
+
+    public static int detachCoat(int entityId) {
+        MobCoat coat = COATS.remove(entityId);
+        if (coat == null) return -1;
+        int id = nextDetachedId++;
+        coat.entityId = id;
+        COATS.put(id, coat);
+        com.simpleblood.Tally.count("coat.detached");
+        return id;
+    }
+
     public static void hit(LivingEntity entity, HitContext ctx) {
         splat(entity, ctx, false);
     }
@@ -149,6 +162,11 @@ public final class MobBlood {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object textureOf(int entityId) {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && level.getEntity(entityId) instanceof LivingEntity e ? textureOf(e) : null;
+    }
+
     private static Object textureOf(LivingEntity e) {
         try {
             if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(e) instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer r) {
@@ -757,15 +775,21 @@ public final class MobBlood {
 
     static void drawOnRagdoll(int entityId, List<ModelFacesOfMob.Face> drawn, PoseStack.Pose pose, VertexConsumer vc, int light) {
         MobCoat coat = COATS.get(entityId);
-        Map<Long, Object> shapes = coat == null ? Map.of() : shapesOf(coat);
-        if (shapes.isEmpty()) return;
+        if (coat == null) return;
+        Map<Long, Object> shapes = shapesOf(coat);
+        if (shapes.isEmpty() && !coat.onRagdollFaces) {
+            coat.onRagdollFaces = true;
+            if (coat.texture == null) coat.texture = textureOf(coat.entityId);
+            com.simpleblood.Tally.count("coat.ragdoll.ownFaces");
+        }
+        MobTextures.Alpha ownAlpha = coat.onRagdollFaces ? MobTextures.of(coat.texture) : null;
         List<ModelFacesOfMob.Face> posed = new ArrayList<>(drawn.size());
         boolean textured = false;
         for (ModelFacesOfMob.Face face : drawn) {
-            Object key = liveKeyOf(coat, shapes, face);
+            Object key = coat.onRagdollFaces ? face.key : liveKeyOf(coat, shapes, face);
             if (key == null) continue;
             face.key = key;
-            face.alpha = MobTextures.ofPolygon(key);
+            face.alpha = coat.onRagdollFaces ? ownAlpha : MobTextures.ofPolygon(key);
             if (face.alpha != null) textured = true;
             posed.add(face);
         }

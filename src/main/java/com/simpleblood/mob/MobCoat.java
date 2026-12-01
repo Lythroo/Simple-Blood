@@ -20,6 +20,7 @@ final class MobCoat {
     java.util.List<ModelFacesOfMob.Face> lastFaces;
     final Map<Object, java.util.List<ModelFacesOfMob.Face>> ragdollPieces = new java.util.HashMap<>();
     int onRagdoll = -1000;
+    boolean onRagdollFaces;
     Object texture;
     net.minecraft.world.phys.Vec3 lastPos;
 
@@ -50,7 +51,7 @@ final class MobCoat {
 
     record Drip(Vec3 at, int colour) {}
 
-    final int entityId;
+    int entityId;
     final int colour;
     final Map<Object, MobFace> faces = new java.util.HashMap<>();
     final List<Splat> pending = new ArrayList<>();

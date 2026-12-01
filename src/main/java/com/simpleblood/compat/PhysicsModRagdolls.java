@@ -635,6 +635,7 @@ public final class PhysicsModRagdolls {
                 else death = bleedingOf(new OtherRagdolls.Key("ragdollified", body.source()));
             } else {
                 death = RagdollDeaths.MOD.equals(key.mod()) ? deathById(key.id()) : null;
+                if (RealisticDeath.MOD.equals(key.mod()) && body.owner() != null) death = deathById(com.simpleblood.EntityIds.of(body.owner()));
                 if (PixelGore.MOD.equals(key.mod())) death = deathById(PixelGore.mobOf(key.id()));
                 else if (death == null) death = DEATHS.isEmpty() ? null : closest(centre(present));
                 if (death != null) DEATHS.remove(death);

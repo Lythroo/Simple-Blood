@@ -60,6 +60,14 @@ public final class RagdollCoats {
     }
     //?}
 
+    public static void cancel() {
+        drawing = -1;
+        //? if >=1.21.11 {
+        faces.clear();
+        walked.clear();
+        //?}
+    }
+
     public static void finish(Object buffers, int light) {
         int id = drawing;
         drawing = -1;
@@ -100,13 +108,20 @@ public final class RagdollCoats {
     public static void finishEntity(net.minecraft.client.renderer.SubmitNodeCollector collector, int light) {
         if (!entityDrawn) return;
         entityDrawn = false;
+        finishInto(collector, new PoseStack(), light);
+    }
+
+    public static void finishInto(net.minecraft.client.renderer.SubmitNodeCollector collector, PoseStack pose, int light) {
         int id = drawing;
         drawing = -1;
-        if (id < 0 || faces.isEmpty()) return;
+        if (id < 0 || faces.isEmpty()) {
+            cancel();
+            return;
+        }
         List<ModelFacesOfMob.Face> drawn = new ArrayList<>(faces);
         faces.clear();
         walked.clear();
-        collector.submitCustomGeometry(new PoseStack(),
+        collector.submitCustomGeometry(pose,
                 (net.minecraft.client.renderer.rendertype.RenderType) SurfaceRenderer.renderType(),
                 (p, vc) -> com.simpleblood.Guard.run(com.simpleblood.Guard.Part.SURFACES, "drawing blood on a ragdoll",
                         () -> MobBlood.drawOnRagdoll(id, drawn, p, vc, light)));
