@@ -16,6 +16,11 @@ public abstract class ModelPartCatchMixin {
     private void simpleblood$catch(PoseStack poseStack, VertexConsumer buffer, int light, int overlay, int colour, CallbackInfo ci) {
         if (ModelFacesOfMob.catching()) ModelFacesOfMob.rendering((ModelPart) (Object) this, poseStack);
     }
+
+    @Inject(method = "translateAndRotate", at = @At("HEAD"))
+    private void simpleblood$catchPlaced(PoseStack poseStack, CallbackInfo ci) {
+        if (ModelFacesOfMob.catching()) ModelFacesOfMob.rendering((ModelPart) (Object) this, poseStack);
+    }
 }
 *///?}
 
@@ -36,6 +41,11 @@ public abstract class ModelPartCatchMixin {
     @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V", at = @At("HEAD"))
     private void simpleblood$catch(PoseStack poseStack, VertexConsumer buffer, int light, int overlay,
                                    float red, float green, float blue, float alpha, CallbackInfo ci) {
+        if (ModelFacesOfMob.catching()) ModelFacesOfMob.rendering((ModelPart) (Object) this, poseStack);
+    }
+
+    @Inject(method = "translateAndRotate", at = @At("HEAD"))
+    private void simpleblood$catchPlaced(PoseStack poseStack, CallbackInfo ci) {
         if (ModelFacesOfMob.catching()) ModelFacesOfMob.rendering((ModelPart) (Object) this, poseStack);
     }
 }
