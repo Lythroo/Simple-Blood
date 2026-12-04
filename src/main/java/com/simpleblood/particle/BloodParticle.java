@@ -459,7 +459,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
 
         this.setColor(red, green, blue);
 
-        this.alpha = 0.95f;
+        this.alpha = solid ? 1f : 0.95f;
 
         float baseScale = MIN_SCALE + world.getRandom().nextFloat() * (MAX_SCALE - MIN_SCALE);
         this.quadSize = baseScale * sizeMultiplier * entitySizeMultiplier.get();
@@ -649,7 +649,8 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
 
     @Override
     public float getQuadSize(float partialTick) {
-        return super.getQuadSize(partialTick) * drawScale;
+        float size = super.getQuadSize(partialTick) * drawScale;
+        return solid ? size * fade : size;
     }
 
     private void alignToFlight(Camera camera) {
@@ -851,13 +852,15 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
                 this.remove();
                 return;
             }
-            this.alpha = Math.min(this.alpha, 0.95f * left);
+            fade = Math.min(fade, left);
+            if (!solid) this.alpha = Math.min(this.alpha, 0.95f * left);
             return;
         }
 
         float lifeFraction = 1.0f - (float) age / lifetime;
         if (lifeFraction < 0.25f) {
-            this.alpha = 0.95f * (lifeFraction / 0.25f);
+            fade = lifeFraction / 0.25f;
+            if (!solid) this.alpha = 0.95f * fade;
         }
     }
 
@@ -1079,15 +1082,19 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
     }
     //?}
 
+    private final boolean solid = com.simpleblood.compat.ShaderPacks.inUse();
+    private float fade = 1f;
+
     //? if <=1.21.1 {
     /*@Override
     public net.minecraft.client.particle.ParticleRenderType getRenderType() {
-        return net.minecraft.client.particle.ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        return solid ? net.minecraft.client.particle.ParticleRenderType.PARTICLE_SHEET_OPAQUE
+                : net.minecraft.client.particle.ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
     *///?} else {
     @Override
     protected Layer getLayer() {
-        return Layer.TRANSLUCENT;
+        return solid ? Layer.OPAQUE : Layer.TRANSLUCENT;
     }
     //?}
 

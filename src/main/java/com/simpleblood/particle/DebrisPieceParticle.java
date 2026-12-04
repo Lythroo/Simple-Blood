@@ -270,7 +270,8 @@ public class DebrisPieceParticle extends SingleQuadParticle implements DrawnBefo
 
         float lifeFraction = 1.0f - (float) age / lifetime;
         if (lifeFraction < 0.25f) {
-            this.alpha = Math.max(0f, lifeFraction / 0.25f);
+            fade = Math.max(0f, lifeFraction / 0.25f);
+            if (!solid) this.alpha = fade;
         }
     }
 
@@ -452,15 +453,24 @@ public class DebrisPieceParticle extends SingleQuadParticle implements DrawnBefo
     }
     //?}
 
+    private final boolean solid = com.simpleblood.compat.ShaderPacks.inUse();
+    private float fade = 1f;
+
+    @Override
+    public float getQuadSize(float partialTick) {
+        return solid ? super.getQuadSize(partialTick) * fade : super.getQuadSize(partialTick);
+    }
+
     //? if <=1.21.1 {
     /*@Override
     public net.minecraft.client.particle.ParticleRenderType getRenderType() {
-        return net.minecraft.client.particle.ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        return solid ? net.minecraft.client.particle.ParticleRenderType.PARTICLE_SHEET_OPAQUE
+                : net.minecraft.client.particle.ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
     *///?} else {
     @Override
     protected Layer getLayer() {
-        return Layer.TRANSLUCENT;
+        return solid ? Layer.OPAQUE : Layer.TRANSLUCENT;
     }
     //?}
 
