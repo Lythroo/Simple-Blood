@@ -357,12 +357,16 @@ public final class UnderwaterParticles {
         if (type == null) {
             com.simpleblood.compat.ShaderPacks.drawAsTranslucentEntity(CloudPipeline.get());
             type = com.simpleblood.mixin.RenderTypeInvoker.simpleblood$create("simpleblood_underwater",
+                    //? if >=26.4 {
+                    /*RenderSetup.builder(CloudPipeline::get)
+                    *///?} else {
                     RenderSetup.builder(CloudPipeline.get())
+                    //?}
                             .withTexture("Sampler0", TextureAtlas.LOCATION_PARTICLES)
                             .useLightmap()
                             .useOverlay()
                             .sortOnUpload()
-                            //? if >=26.3 {
+                            //? if >=26.3 && <26.4 {
                             /*.setOitPipelines(net.minecraft.client.renderer.RenderPipelines.OIT_ENTITY)
                             *///?}
                             .createRenderSetup());

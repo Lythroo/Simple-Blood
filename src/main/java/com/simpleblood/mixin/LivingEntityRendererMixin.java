@@ -62,7 +62,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
                                        net.minecraft.client.renderer.MultiBufferSource buffers, int light,
                                        org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         if (!com.simpleblood.mob.ModelFacesOfMob.catching()) return;
-        com.simpleblood.Guard.run(com.simpleblood.Guard.Part.SURFACES, "drawing blood on a mob",
+        com.simpleblood.Guard.run(com.simpleblood.Guard.Part.MOBS, "drawing blood on a mob",
                 () -> com.simpleblood.mob.MobBlood.render(entity.getId(), entity.isInvisible(), buffers, light));
         com.simpleblood.mob.ModelFacesOfMob.stopCatching();
     }

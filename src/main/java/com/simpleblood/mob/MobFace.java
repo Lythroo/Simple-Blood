@@ -80,6 +80,25 @@ final class MobFace {
         }
     }
 
+    void copyScaled(MobFace from) {
+        for (int y = 0; y < ph; y++) {
+            int sy = (2 * y + 1) * from.ph / (2 * ph);
+            for (int x = 0; x < pw; x++) {
+                int i = y * pw + x, s = sy * from.pw + (2 * x + 1) * from.pw / (2 * pw);
+                if (from.depth[s] == 0 || (drawn != null && !drawn[i]) || (gone != null && gone[i])) continue;
+                if (depth[i] == 0) count++;
+                depth[i] = from.depth[s];
+                tone[i] = from.tone[s];
+                rgb[i] = from.rgb[s];
+                born[i] = from.born[s];
+                life[i] = from.life[s];
+            }
+        }
+        added = from.added;
+        lastSeen = from.lastSeen;
+        dirty = true;
+    }
+
     int take(int x, int y) {
         int i = y * pw + x;
         if (depth[i] == 0) return -1;

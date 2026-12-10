@@ -748,7 +748,7 @@ public final class MobBlood {
         frame = f;
         collector.submitCustomGeometry(new PoseStack(),
                 (net.minecraft.client.renderer.rendertype.RenderType) SurfaceRenderer.renderType(),
-                (p, vc) -> com.simpleblood.Guard.run(com.simpleblood.Guard.Part.SURFACES, "drawing blood on a mob",
+                (p, vc) -> com.simpleblood.Guard.run(com.simpleblood.Guard.Part.MOBS, "drawing blood on a mob",
                         () -> drawFrame(f, p, vc)));
     }
 

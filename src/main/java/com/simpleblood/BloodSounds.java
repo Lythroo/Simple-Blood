@@ -23,6 +23,41 @@ public final class BloodSounds {
         return SoundEvent.createVariableRangeEvent(Ids.mod(name));
     }
 
+    static final class Borrowed {
+        private Borrowed() {}
+
+        //? if >=26.4 {
+        /*static final SoundEvent CHAIN_HIT = event(SoundEvents.CHAIN.hitSound()), CHAIN_BREAK = event(SoundEvents.CHAIN.breakSound()),
+                BAMBOO_WOOD_HIT = event(SoundEvents.BAMBOO_WOOD.hitSound()),
+                BONE_BLOCK_HIT = event(SoundEvents.BONE_BLOCK.hitSound()), BONE_BLOCK_BREAK = event(SoundEvents.BONE_BLOCK.breakSound()),
+                SAND_BREAK = event(SoundEvents.SAND.breakSound()),
+                SNOW_BREAK = event(SoundEvents.SNOW.breakSound()), SNOW_STEP = event(SoundEvents.SNOW.stepSound()),
+                POWDER_SNOW_BREAK = event(SoundEvents.POWDER_SNOW.breakSound()),
+                WOOD_HIT = event(SoundEvents.WOOD.hitSound()), WOOD_BREAK = event(SoundEvents.WOOD.breakSound()),
+                SMALL_AMETHYST_BUD_BREAK = event(SoundEvents.SMALL_AMETHYST_BUD.breakSound()),
+                GRAVEL_HIT = event(SoundEvents.GRAVEL.hitSound()),
+                HONEY_BLOCK_STEP = event(SoundEvents.HONEY_BLOCK.stepSound()),
+                MUD_STEP = event(SoundEvents.MUD.stepSound());
+
+        /^* Every collection used here has all five sounds; an empty one is a broken game, said loudly. ^/
+        private static SoundEvent event(java.util.Optional<net.minecraft.core.Holder<SoundEvent>> sound) {
+            return sound.orElseThrow().value();
+        }
+        *///?} else {
+        static final SoundEvent CHAIN_HIT = SoundEvents.CHAIN_HIT, CHAIN_BREAK = SoundEvents.CHAIN_BREAK,
+                BAMBOO_WOOD_HIT = SoundEvents.BAMBOO_WOOD_HIT,
+                BONE_BLOCK_HIT = SoundEvents.BONE_BLOCK_HIT, BONE_BLOCK_BREAK = SoundEvents.BONE_BLOCK_BREAK,
+                SAND_BREAK = SoundEvents.SAND_BREAK,
+                SNOW_BREAK = SoundEvents.SNOW_BREAK, SNOW_STEP = SoundEvents.SNOW_STEP,
+                POWDER_SNOW_BREAK = SoundEvents.POWDER_SNOW_BREAK,
+                WOOD_HIT = SoundEvents.WOOD_HIT, WOOD_BREAK = SoundEvents.WOOD_BREAK,
+                SMALL_AMETHYST_BUD_BREAK = SoundEvents.SMALL_AMETHYST_BUD_BREAK,
+                GRAVEL_HIT = SoundEvents.GRAVEL_HIT,
+                HONEY_BLOCK_STEP = SoundEvents.HONEY_BLOCK_STEP,
+                MUD_STEP = SoundEvents.MUD_STEP;
+        //?}
+    }
+
     private static final RandomSource RNG = RandomSource.create();
 
     private static final int MAX_PER_TICK = 2;
@@ -81,10 +116,10 @@ public final class BloodSounds {
         if (rng.nextFloat() > (kind == BloodKind.METAL ? 0.35f : 0.25f)) return;
         if (!budget(level)) return;
         switch (kind) {
-            case METAL -> play(level, SoundEvents.CHAIN_HIT, at, 0.12f, 1.7f + rng.nextFloat() * 0.3f);
-            case WOOD -> play(level, SoundEvents.BAMBOO_WOOD_HIT, at, 0.12f, 1.6f + rng.nextFloat() * 0.3f);
+            case METAL -> play(level, Borrowed.CHAIN_HIT, at, 0.12f, 1.7f + rng.nextFloat() * 0.3f);
+            case WOOD -> play(level, Borrowed.BAMBOO_WOOD_HIT, at, 0.12f, 1.6f + rng.nextFloat() * 0.3f);
             case LIQUID -> play(level, GIBLET, at, GIBLET_VOLUME, 0.9f + rng.nextFloat() * 0.25f);
-            default -> play(level, SoundEvents.BONE_BLOCK_HIT, at, 0.14f, 1.6f + rng.nextFloat() * 0.35f);
+            default -> play(level, Borrowed.BONE_BLOCK_HIT, at, 0.14f, 1.6f + rng.nextFloat() * 0.35f);
         }
     }
 
@@ -121,31 +156,31 @@ public final class BloodSounds {
                 else if (hard) play(level, SQUELCH, at, 0.22f + 0.2f * volume, 0.9f + p * 0.2f);
             }
             case BONE -> {
-                play(level, SoundEvents.BONE_BLOCK_HIT, at, 0.3f + 0.3f * volume, 1.25f + p * 0.25f);
+                play(level, Borrowed.BONE_BLOCK_HIT, at, 0.3f + 0.3f * volume, 1.25f + p * 0.25f);
                 if (death) {
-                    play(level, SoundEvents.BONE_BLOCK_BREAK, at, 0.35f + 0.25f * volume, 0.9f + p * 0.15f);
-                    play(level, SoundEvents.SAND_BREAK, at, 0.18f, 1.5f + p * 0.2f);
+                    play(level, Borrowed.BONE_BLOCK_BREAK, at, 0.35f + 0.25f * volume, 0.9f + p * 0.15f);
+                    play(level, Borrowed.SAND_BREAK, at, 0.18f, 1.5f + p * 0.2f);
                 }
             }
             case METAL -> {
-                play(level, SoundEvents.CHAIN_HIT, at, 0.2f + 0.25f * volume, 1.6f + p * 0.3f);
-                if (death) play(level, SoundEvents.CHAIN_BREAK, at, 0.35f + 0.25f * volume, 1.1f + p * 0.2f);
+                play(level, Borrowed.CHAIN_HIT, at, 0.2f + 0.25f * volume, 1.6f + p * 0.3f);
+                if (death) play(level, Borrowed.CHAIN_BREAK, at, 0.35f + 0.25f * volume, 1.1f + p * 0.2f);
             }
             case EMBER -> {
                 play(level, SoundEvents.CAMPFIRE_CRACKLE, at, 0.4f + 0.4f * volume, 1.1f + p * 0.25f);
                 if (hard) play(level, SoundEvents.LAVA_POP, at, 0.2f + 0.2f * volume, 0.8f + p * 0.3f);
             }
             case POWDER -> {
-                play(level, SoundEvents.SNOW_BREAK, at, 0.3f + 0.3f * volume, 1.15f + p * 0.2f);
-                if (death) play(level, SoundEvents.POWDER_SNOW_BREAK, at, 0.4f + 0.2f * volume, 0.95f + p * 0.1f);
+                play(level, Borrowed.SNOW_BREAK, at, 0.3f + 0.3f * volume, 1.15f + p * 0.2f);
+                if (death) play(level, Borrowed.POWDER_SNOW_BREAK, at, 0.4f + 0.2f * volume, 0.95f + p * 0.1f);
             }
             case WOOD -> {
-                play(level, SoundEvents.WOOD_HIT, at, 0.3f + 0.3f * volume, 1.05f + p * 0.25f);
-                if (death) play(level, SoundEvents.WOOD_BREAK, at, 0.4f + 0.2f * volume, 0.85f + p * 0.15f);
+                play(level, Borrowed.WOOD_HIT, at, 0.3f + 0.3f * volume, 1.05f + p * 0.25f);
+                if (death) play(level, Borrowed.WOOD_BREAK, at, 0.4f + 0.2f * volume, 0.85f + p * 0.15f);
             }
             case SPIRIT -> {
                 play(level, SoundEvents.AMETHYST_BLOCK_CHIME, at, 0.3f + 0.3f * volume, 1.4f + p * 0.4f);
-                if (death) play(level, SoundEvents.SMALL_AMETHYST_BUD_BREAK, at, 0.5f, 1.2f + p * 0.2f);
+                if (death) play(level, Borrowed.SMALL_AMETHYST_BUD_BREAK, at, 0.5f, 1.2f + p * 0.2f);
             }
             case WIND -> {
                 //? if 1.20.1 {
@@ -155,8 +190,8 @@ public final class BloodSounds {
                 //?}
             }
             default -> {
-                play(level, SoundEvents.GRAVEL_HIT, at, 0.2f + 0.25f * volume, 1.3f + p * 0.25f);
-                if (death) play(level, SoundEvents.SAND_BREAK, at, 0.3f, 1.2f + p * 0.2f);
+                play(level, Borrowed.GRAVEL_HIT, at, 0.2f + 0.25f * volume, 1.3f + p * 0.25f);
+                if (death) play(level, Borrowed.SAND_BREAK, at, 0.3f, 1.2f + p * 0.2f);
             }
         }
     }
@@ -306,11 +341,11 @@ public final class BloodSounds {
         com.simpleblood.Tally.count("sound.footstepVolume");
         RandomSource rng = RNG;
         if (snow) {
-            play(level, SoundEvents.SNOW_STEP, at, 0.10f + 0.08f * wetness, 1.1f + rng.nextFloat() * 0.2f);
+            play(level, Borrowed.SNOW_STEP, at, 0.10f + 0.08f * wetness, 1.1f + rng.nextFloat() * 0.2f);
         } else if (tacky) {
-            play(level, SoundEvents.HONEY_BLOCK_STEP, at, 0.07f + 0.08f * wetness, 1.3f + rng.nextFloat() * 0.25f);
+            play(level, Borrowed.HONEY_BLOCK_STEP, at, 0.07f + 0.08f * wetness, 1.3f + rng.nextFloat() * 0.25f);
         } else {
-            play(level, SoundEvents.MUD_STEP, at, 0.08f + 0.10f * wetness, 1.25f + rng.nextFloat() * 0.25f);
+            play(level, Borrowed.MUD_STEP, at, 0.08f + 0.10f * wetness, 1.25f + rng.nextFloat() * 0.25f);
         }
     }
 
@@ -325,8 +360,8 @@ public final class BloodSounds {
         com.simpleblood.Tally.count("sound.armorVolume");
         float low = dull ? 0.8f : 1f;
         float base = projectile ? 1.3f + RNG.nextFloat() * 0.45f : 0.85f + RNG.nextFloat() * 0.3f;
-        play(level, SoundEvents.CHAIN_HIT, at, 0.8f, base * low);
-        play(level, SoundEvents.CHAIN_HIT, at, 0.8f, (base + 0.08f + RNG.nextFloat() * 0.1f) * low);
+        play(level, Borrowed.CHAIN_HIT, at, 0.8f, base * low);
+        play(level, Borrowed.CHAIN_HIT, at, 0.8f, (base + 0.08f + RNG.nextFloat() * 0.1f) * low);
         float ring = projectile ? 1.6f + RNG.nextFloat() * 0.4f : 1.5f + RNG.nextFloat() * 0.35f;
         play(level, SoundEvents.ANVIL_LAND, at, projectile ? 0.32f : 0.4f, ring * low);
     }
@@ -436,13 +471,13 @@ public final class BloodSounds {
                 case WATER -> play(null, SoundEvents.POINTED_DRIPSTONE_DRIP_WATER_INTO_CAULDRON, null, 0.3f, 1.0f + rng.nextFloat() * 0.25f);
                 case HEAT -> play(null, SIZZLE, null, SIZZLE_VOLUME, 0.9f + rng.nextFloat() * 0.2f);
                 case PIECES -> play(null, GIBLET, null, GIBLET_VOLUME, 0.9f + rng.nextFloat() * 0.25f);
-                case FOOTSTEPS -> play(null, SoundEvents.MUD_STEP, null, 0.15f, 1.25f + rng.nextFloat() * 0.25f);
+                case FOOTSTEPS -> play(null, Borrowed.MUD_STEP, null, 0.15f, 1.25f + rng.nextFloat() * 0.25f);
                 case TEARS -> tear(null, null);
                 case COUGHS -> coughSound(null, null);
                 case ARMOR -> {
                     float base = 0.85f + rng.nextFloat() * 0.3f;
-                    play(null, SoundEvents.CHAIN_HIT, null, 0.8f, base);
-                    play(null, SoundEvents.CHAIN_HIT, null, 0.8f, base + 0.08f + rng.nextFloat() * 0.1f);
+                    play(null, Borrowed.CHAIN_HIT, null, 0.8f, base);
+                    play(null, Borrowed.CHAIN_HIT, null, 0.8f, base + 0.08f + rng.nextFloat() * 0.1f);
                     play(null, SoundEvents.ANVIL_LAND, null, 0.4f, 1.5f + rng.nextFloat() * 0.35f);
                 }
             }

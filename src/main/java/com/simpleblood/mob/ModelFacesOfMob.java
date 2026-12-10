@@ -308,7 +308,7 @@ public final class ModelFacesOfMob {
             walk(part, copy);
         } catch (Throwable t) {
             catching = false;
-            com.simpleblood.Guard.fail(com.simpleblood.Guard.Part.SURFACES, "reading the model of a mob", t);
+            com.simpleblood.Guard.fail(com.simpleblood.Guard.Part.MOBS, "reading the model of a mob", t);
         }
     }
 

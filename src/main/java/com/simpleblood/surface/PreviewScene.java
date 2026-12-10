@@ -575,7 +575,12 @@ public final class PreviewScene {
         float volume = 0.35f * c.soundVolumeMultiplier() * Math.max(0, c.audio.armorVolume) / 100f;
         if (volume <= 0) return;
         net.minecraft.client.Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                net.minecraft.sounds.SoundEvents.CHAIN_HIT, (0.85f + rng.nextFloat() * 0.3f) * c.soundPitchMultiplier(), volume));
+                //? if >=26.4 {
+                /*net.minecraft.sounds.SoundEvents.CHAIN.hitSound().orElseThrow(),
+                *///?} else {
+                net.minecraft.sounds.SoundEvents.CHAIN_HIT,
+                //?}
+                (0.85f + rng.nextFloat() * 0.3f) * c.soundPitchMultiplier(), volume));
     }
 
     private int weapon = -1;

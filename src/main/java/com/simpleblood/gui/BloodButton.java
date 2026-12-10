@@ -28,13 +28,19 @@ public final class BloodButton extends Button.Plain {
         super.renderContents(g, mouseX, mouseY, partialTick);
         splatter(new Gfx(g, Minecraft.getInstance().font));
     }
-    *///?} else {
+    *///?} elif <26.4 {
     @Override
     protected void extractContents(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractContents(g, mouseX, mouseY, partialTick);
         splatter(new Gfx(g, Minecraft.getInstance().font));
     }
-    //?}
+    //?} else {
+    /*@Override
+    protected void extractContents(net.minecraft.client.gui.GuiGraphicsExtractor g) {
+        super.extractContents(g);
+        splatter(new Gfx(g, Minecraft.getInstance().font));
+    }
+    *///?}
 
     private void splatter(Gfx g) {
         int a = Math.round(Math.max(0f, Math.min(1f, alpha)) * 255f);
@@ -46,7 +52,7 @@ public final class BloodButton extends Button.Plain {
         px(g, x + 7, y + 2, DARK);
         px(g, x + 6, y + h - 5, DARK); px(g, x + 8, y + h - 4, BASE); px(g, x + 7, y + h - 3, DARK);
         int dx = x + w - 5;
-        int len = isHoveredOrFocused() ? 10 : 6;
+        int len = isHovered() || isFocused() ? 10 : 6;
         for (int i = 1; i <= len; i++) px(g, dx, y + i, i < 3 ? DARK : BASE);
         px(g, dx - 1, y + len + 1, BASE); px(g, dx, y + len + 1, LIGHT);
         px(g, dx - 1, y + len + 2, DARK); px(g, dx, y + len + 2, BASE);

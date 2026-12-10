@@ -20,8 +20,8 @@ public final class MobBloodLayer<S extends LivingEntityRenderState, M extends En
     public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, S state, float yRot, float xRot) {
         if (state.isInvisible) return;
         int id = ((MobRenderState) state).simpleblood$entityId();
-        if (!MobBlood.watching(id) || !com.simpleblood.Guard.ok(com.simpleblood.Guard.Part.SURFACES)) return;
-        com.simpleblood.Guard.run(com.simpleblood.Guard.Part.SURFACES, "drawing blood on a mob",
+        if (!MobBlood.watching(id) || !com.simpleblood.Guard.ok(com.simpleblood.Guard.Part.MOBS)) return;
+        com.simpleblood.Guard.run(com.simpleblood.Guard.Part.MOBS, "drawing blood on a mob",
                 () -> MobBlood.submit(id, state, getParentModel().root(), poseStack, collector, light, textureOf(state)));
     }
 

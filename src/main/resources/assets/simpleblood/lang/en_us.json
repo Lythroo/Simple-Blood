@@ -616,6 +616,7 @@
   "simpleblood.error.part.hits": "hit and death detection",
   "simpleblood.error.part.particles": "blood particles",
   "simpleblood.error.part.surfaces": "blood on blocks",
+  "simpleblood.error.part.mobs": "blood on mobs and ragdolls",
   "simpleblood.error.part.screen": "the settings screen",
   "simpleblood.error.part.api": "the developer API",
   "simpleblood.error.part.other": "Simple Blood",

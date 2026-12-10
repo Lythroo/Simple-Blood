@@ -76,23 +76,34 @@ final class MobCoat {
     }
 
     MobFace face(ModelFacesOfMob.Face f) {
-        return faces.computeIfAbsent(f.key, k -> {
-            MobFace canvas = new MobFace(f.pw, f.ph);
-            if (f.alpha != null) {
-                boolean[] drawn = new boolean[f.pw * f.ph];
-                boolean any = false;
-                for (int y = 0; y < f.ph; y++) {
-                    for (int x = 0; x < f.pw; x++) {
-                        double[] ab = f.edgeWeights((x + 0.5) / f.pw, (y + 0.5) / f.ph);
-                        drawn[y * f.pw + x] = f.textureDrawnAt(ab[0], ab[1]);
-                        any |= !drawn[y * f.pw + x];
-                    }
+        MobFace canvas = faces.get(f.key);
+        if (canvas != null && canvas.pw == f.pw && canvas.ph == f.ph) return canvas;
+        MobFace sized = newCanvas(f);
+        if (canvas != null) {
+            if (com.simpleblood.Tally.ON) com.simpleblood.Tally.count("coat.face.resized");
+            sized.copyScaled(canvas);
+            canvas.dispose(BloodCanvasAtlas.exists() ? BloodCanvasAtlas.get() : null);
+        }
+        faces.put(f.key, sized);
+        return sized;
+    }
+
+    private static MobFace newCanvas(ModelFacesOfMob.Face f) {
+        MobFace canvas = new MobFace(f.pw, f.ph);
+        if (f.alpha != null) {
+            boolean[] drawn = new boolean[f.pw * f.ph];
+            boolean any = false;
+            for (int y = 0; y < f.ph; y++) {
+                for (int x = 0; x < f.pw; x++) {
+                    double[] ab = f.edgeWeights((x + 0.5) / f.pw, (y + 0.5) / f.ph);
+                    drawn[y * f.pw + x] = f.textureDrawnAt(ab[0], ab[1]);
+                    any |= !drawn[y * f.pw + x];
                 }
-                if (any) canvas.drawn = drawn;
             }
-            canvas.cut(f.gone);
-            return canvas;
-        });
+            if (any) canvas.drawn = drawn;
+        }
+        canvas.cut(f.gone);
+        return canvas;
     }
 
     private long unitsAdded() {

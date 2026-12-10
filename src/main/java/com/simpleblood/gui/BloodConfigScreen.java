@@ -754,7 +754,7 @@ public final class BloodConfigScreen extends Screen implements Pages.Host {
     public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (!dimWorld(new Gfx(graphics, font))) super.renderBackground(graphics, mouseX, mouseY, partialTick);
     }
-    *///?} else {
+    *///?} elif <26.4 {
     @Override
     public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         draw(new Gfx(graphics, font), mouseX, mouseY);
@@ -764,7 +764,17 @@ public final class BloodConfigScreen extends Screen implements Pages.Host {
     public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (!dimWorld(new Gfx(graphics, font))) super.extractBackground(graphics, mouseX, mouseY, partialTick);
     }
-    //?}
+    //?} else {
+    /*@Override
+    public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+        draw(new Gfx(graphics, font), graphics.mouseX(), graphics.mouseY());
+    }
+
+    @Override
+    public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+        if (!dimWorld(new Gfx(graphics, font))) super.extractBackground(graphics);
+    }
+    *///?}
 
     private boolean click(double mx, double my, int button) {
         return guarded("a click", () -> clickAt(mx, my, button));

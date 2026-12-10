@@ -56,22 +56,22 @@ public final class BloodParticles {
     /*public static final DeferredRegister<ParticleType<?>> REGISTRY =
             DeferredRegister.create(Registries.PARTICLE_TYPE, SimpleBlood.MOD_ID);
 
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_DRIP_H   = REGISTRY.register("blood_drip",   () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_SPLASH_H = REGISTRY.register("blood_splash", () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_DROP_H   = REGISTRY.register("blood_drop",   () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_STREAK_H = REGISTRY.register("blood_streak", () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_SPRAY_H  = REGISTRY.register("blood_spray", () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_FOG_H    = REGISTRY.register("blood_fog",    () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BONE_CHIP_H    = REGISTRY.register("bone_chip",    () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BONE_DUST_H    = REGISTRY.register("bone_dust",    () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> METAL_FLAKE_H  = REGISTRY.register("metal_flake",  () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> WOOD_SPLINTER_H = REGISTRY.register("wood_splinter", () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> GIBLET_H       = REGISTRY.register("giblet",       () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> SPIRIT_SPARK_H = REGISTRY.register("spirit_spark", () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> WIND_PUFF_H    = REGISTRY.register("wind_puff",    () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> EMBER_H        = REGISTRY.register("ember",        () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> ARMOR_SPARK_H  = REGISTRY.register("armor_spark",  () -> newSimple());
-    private static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_MIST_H   = REGISTRY.register("blood_mist",   () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_DRIP_H   = REGISTRY.register("blood_drip",   () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_SPLASH_H = REGISTRY.register("blood_splash", () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_DROP_H   = REGISTRY.register("blood_drop",   () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_STREAK_H = REGISTRY.register("blood_streak", () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_SPRAY_H  = REGISTRY.register("blood_spray", () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_FOG_H    = REGISTRY.register("blood_fog",    () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BONE_CHIP_H    = REGISTRY.register("bone_chip",    () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BONE_DUST_H    = REGISTRY.register("bone_dust",    () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> METAL_FLAKE_H  = REGISTRY.register("metal_flake",  () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> WOOD_SPLINTER_H = REGISTRY.register("wood_splinter", () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> GIBLET_H       = REGISTRY.register("giblet",       () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> SPIRIT_SPARK_H = REGISTRY.register("spirit_spark", () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> WIND_PUFF_H    = REGISTRY.register("wind_puff",    () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EMBER_H        = REGISTRY.register("ember",        () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> ARMOR_SPARK_H  = REGISTRY.register("armor_spark",  () -> newSimple());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_MIST_H   = REGISTRY.register("blood_mist",   () -> newSimple());
 
     public static SimpleParticleType BLOOD_DRIP;
     public static SimpleParticleType BLOOD_SPLASH;

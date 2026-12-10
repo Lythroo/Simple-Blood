@@ -65,7 +65,7 @@ final class CloudPipeline {
 }
 *///?}
 
-//? if >=26.3 {
+//? if >=26.3 && <26.4 {
 /*package com.simpleblood.particle;
 
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
@@ -97,6 +97,51 @@ final class CloudPipeline {
                     .build();
         }
         return pipeline;
+    }
+}
+*///?}
+
+//? if >=26.4 {
+/*package com.simpleblood.particle;
+
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant;
+
+/^*
+ * The game pipeline for see-through entities ({@code EntityRenderPipelineVariant.TRANSLUCENT})
+ * rebuilt for {@link UnderwaterParticles}: the same, except that it writes no depth. 26.4 builds
+ * entity pipelines from variants, so this is a variant of its own. With improved transparency
+ * the game's own OIT stages draw it, as they did before 26.4.
+ ^/
+final class CloudPipeline {
+    private CloudPipeline() {}
+
+    private static final EntityRenderPipelineVariant UNDERWATER = new EntityRenderPipelineVariant(
+            "simpleblood_underwater",
+            new ColorTargetState(BlendFunction.TRANSLUCENT),
+            // Written depth would cut the water surface out wherever it lies behind a cloud.
+            new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), false),
+            EntityRenderPipelineVariant.Lighting.PER_FACE,
+            false, // OIT: the game's own stages, see get(OitStage)
+            true,
+            true,
+            false,
+            false, false, false, false, false);
+
+    /^* The plain pipeline (no improved transparency). ^/
+    static RenderPipeline get() {
+        return RenderPipelines.entity(new RenderPipelines.EntityParameters(UNDERWATER, null));
+    }
+
+    /^* The pipeline for an OIT stage, or the plain one for a null stage. ^/
+    static RenderPipeline get(OitStage stage) {
+        if (stage == null) return get();
+        return RenderPipelines.entity(new RenderPipelines.EntityParameters(EntityRenderPipelineVariant.TRANSLUCENT, stage));
     }
 }
 *///?}

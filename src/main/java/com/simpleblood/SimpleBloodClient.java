@@ -58,7 +58,7 @@ public final class SimpleBloodClient {
             }
         }
         if (config != null) {
-            Guard.run(Guard.Part.SURFACES, "blood on mobs drying", () -> com.simpleblood.mob.MobBlood.tick(client));
+            Guard.run(Guard.Part.MOBS, "blood on mobs drying", () -> com.simpleblood.mob.MobBlood.tick(client));
             Guard.run(Guard.Part.SURFACES, "water washing blood away", () -> Washing.tick(client));
         }
         if (client.level != lastLevel) {

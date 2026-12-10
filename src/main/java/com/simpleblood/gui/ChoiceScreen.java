@@ -109,12 +109,17 @@ public final class ChoiceScreen extends Screen {
     public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         draw(new Gfx(graphics, font), mouseX, mouseY);
     }
-    *///?} else {
+    *///?} elif <26.4 {
     @Override
     public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         draw(new Gfx(graphics, font), mouseX, mouseY);
     }
-    //?}
+    //?} else {
+    /*@Override
+    public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+        draw(new Gfx(graphics, font), graphics.mouseX(), graphics.mouseY());
+    }
+    *///?}
 
     //? if <=1.21.1 {
     /*@Override

@@ -33,7 +33,7 @@ public final class RagdollCoats {
         com.simpleblood.Tally.count(mobId < 0 ? "ragdoll.drawn.unknown" : "ragdoll.drawn");
         if (mobId < 0 || !MobBlood.has(mobId) || com.simpleblood.compat.ShaderPacks.inShadowPass()) return;
         com.simpleblood.Tally.count("ragdoll.drawn.bloody");
-        if (!com.simpleblood.Guard.ok(com.simpleblood.Guard.Part.SURFACES)) return;
+        if (!com.simpleblood.Guard.ok(com.simpleblood.Guard.Part.MOBS)) return;
         drawing = mobId;
         //? if >=1.21.11 {
         faces.clear();
@@ -55,7 +55,7 @@ public final class RagdollCoats {
             ModelFacesOfMob.collectDrawn(part, copy, SurfaceRenderer.cameraPos(), faces, cubes, walked);
         } catch (Throwable t) {
             drawing = -1;
-            com.simpleblood.Guard.fail(com.simpleblood.Guard.Part.SURFACES, "reading a ragdoll model", t);
+            com.simpleblood.Guard.fail(com.simpleblood.Guard.Part.MOBS, "reading a ragdoll model", t);
         }
     }
     //?}
@@ -81,7 +81,7 @@ public final class RagdollCoats {
         List<ModelFacesOfMob.Face> drawn = ModelFacesOfMob.collectCaught(SurfaceRenderer.cameraPos());
         if (drawn.isEmpty()) return;
         *///?}
-        com.simpleblood.Guard.run(com.simpleblood.Guard.Part.SURFACES, "drawing blood on a ragdoll", () -> {
+        com.simpleblood.Guard.run(com.simpleblood.Guard.Part.MOBS, "drawing blood on a ragdoll", () -> {
             VertexConsumer vc = bufferOf(buffers);
             if (vc != null) MobBlood.drawOnRagdoll(id, drawn, new PoseStack().last(), vc, light);
             else com.simpleblood.Tally.count("ragdoll.nobuffer");
@@ -123,7 +123,7 @@ public final class RagdollCoats {
         walked.clear();
         collector.submitCustomGeometry(pose,
                 (net.minecraft.client.renderer.rendertype.RenderType) SurfaceRenderer.renderType(),
-                (p, vc) -> com.simpleblood.Guard.run(com.simpleblood.Guard.Part.SURFACES, "drawing blood on a ragdoll",
+                (p, vc) -> com.simpleblood.Guard.run(com.simpleblood.Guard.Part.MOBS, "drawing blood on a ragdoll",
                         () -> MobBlood.drawOnRagdoll(id, drawn, p, vc, light)));
     }
     //?}

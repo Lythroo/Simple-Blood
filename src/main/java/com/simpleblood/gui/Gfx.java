@@ -118,9 +118,11 @@ public final class Gfx {
         /*legacySprite(id, x, y, w, h);
         *///?} elif 1.21.1 {
         /*g.blitSprite(id, x, y, w, h);
-        *///?} else {
+        *///?} elif <26.4 {
         g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, id, x, y, w, h);
-        //?}
+        //?} else {
+        /*g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, id, x, y, w, h);
+        *///?}
     }
 
     //? if 1.20.1 {
@@ -168,9 +170,11 @@ public final class Gfx {
     public void texture(Identifier id, int x, int y, int size) {
         //? if <=1.21.1 {
         /*g.blit(id, x, y, 0f, 0f, size, size, size, size);
-        *///?} else {
+        *///?} elif <26.4 {
         g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, size, size, size, size);
-        //?}
+        //?} else {
+        /*g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, id, x, y, 0f, 0f, size, size, size, size);
+        *///?}
     }
 
     public void slot(int x, int y) {

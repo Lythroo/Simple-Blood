@@ -65,9 +65,9 @@ public final class SurfaceRenderer {
     private static void renderTimed(ClientLevel level, Vec3 cam, PoseStack.Pose pose, VertexConsumer vc, boolean onSeeThrough) {
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
         if (!onSeeThrough && cfg != null) {
-            com.simpleblood.Guard.run(com.simpleblood.Guard.Part.SURFACES, "drawing blood on a physics ragdoll",
+            com.simpleblood.Guard.run(com.simpleblood.Guard.Part.MOBS, "drawing blood on a physics ragdoll",
                     () -> com.simpleblood.mob.RigidCoats.render(level, cam, pose, vc, partialTick()));
-            com.simpleblood.Guard.run(com.simpleblood.Guard.Part.SURFACES, "drawing blood on a PixelGore corpse",
+            com.simpleblood.Guard.run(com.simpleblood.Guard.Part.MOBS, "drawing blood on a PixelGore corpse",
                     () -> com.simpleblood.mob.VoxelBodyCoats.render(level, cam, pose, vc));
         }
         if (cfg == null || !cfg.surfaces.enabled || BloodSurfaces.tileCount() == 0) return;

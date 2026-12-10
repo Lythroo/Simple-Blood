@@ -36,7 +36,11 @@ public final class Widgets {
     }
 
     public static void click() {
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
+        *///?} else {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+        //?}
     }
 
     public static class Label extends Widget {
@@ -401,7 +405,12 @@ public final class Widgets {
             if (lastTick >= 0 && now - lastTick < 0.04f) return;
             lastTick = now;
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
-                    SoundEvents.UI_BUTTON_CLICK.value(), 0.8f + 0.7f * frac(v), 0.2f));
+                    //? if >=26.4 {
+                    /*SoundEvents.UI_BUTTON_CLICK,
+                    *///?} else {
+                    SoundEvents.UI_BUTTON_CLICK.value(),
+                    //?}
+                    0.8f + 0.7f * frac(v), 0.2f));
         }
 
         @Override

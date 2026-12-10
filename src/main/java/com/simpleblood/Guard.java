@@ -31,6 +31,7 @@ public final class Guard {
         HITS("hit and death detection", true),
         PARTICLES("blood particles", true),
         SURFACES("blood on blocks", true),
+        MOBS("blood on mobs and ragdolls", true),
         SCREEN("the settings screen", true),
         API("the developer API", false),
         OTHER("Simple Blood", false);

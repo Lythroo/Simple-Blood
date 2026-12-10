@@ -266,18 +266,26 @@ public final class SceneRenderer {
                 .getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, ZOMBIE).get()) {
         //?}
             com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in);
-            //? if <=1.21.1 {
-            /*net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(image);
-            *///?} else {
-            net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "simpleblood preview zombie", image);
-            //?}
             Identifier id = com.simpleblood.Ids.mod("preview_zombie");
-            Minecraft.getInstance().getTextureManager().register(id, texture);
+            registerTexture(id, "simpleblood preview zombie", image);
             zombieTexture = id;
         } catch (Throwable t) {
             SimpleBlood.LOGGER.warn("Preview zombie skin: using the resource pack's ({})", t.toString());
         }
         return zombieTexture;
+    }
+
+    private static void registerTexture(Identifier id, String label, com.mojang.blaze3d.platform.NativeImage image) {
+        //? if <=1.21.1 {
+        /*Minecraft.getInstance().getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(image));
+        *///?} elif <26.4 {
+        Minecraft.getInstance().getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(() -> label, image));
+        //?} else {
+        /*        try (image) {
+            Minecraft.getInstance().getTextureManager().registerProvider(id, new net.minecraft.client.renderer.texture.ExternalTextureProvider(
+                    net.minecraft.client.renderer.texture.TextureResources.from2dImage(() -> label, image)));
+        }
+        *///?}
     }
 
     private static ModelPart playerWide, playerSlim;
@@ -301,13 +309,8 @@ public final class SceneRenderer {
                 ownSkinUnusable = true;
                 return null;
             }
-            //? if <=1.21.1 {
-            /*net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(image);
-            *///?} else {
-            net.minecraft.client.renderer.texture.DynamicTexture texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "simpleblood preview skin", image);
-            //?}
             Identifier id = com.simpleblood.Ids.mod("preview_skin");
-            Minecraft.getInstance().getTextureManager().register(id, texture);
+            registerTexture(id, "simpleblood preview skin", image);
             ownSkinSlim = (Boolean) skin[1];
             ownSkin = id;
         } catch (Throwable t) {

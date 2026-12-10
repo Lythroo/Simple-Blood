@@ -152,7 +152,11 @@ final class ModelFaces {
     }
 
     private static boolean clearIsSolid(BlockState state) {
+        //? if >=26.4 {
+        /*        return state.getSounds().filter(net.minecraft.world.level.block.sounds.BlockSoundSets.GLASS::equals).isPresent();
+        *///?} else {
         return state.getSoundType() == net.minecraft.world.level.block.SoundType.GLASS;
+        //?}
     }
 
     private static boolean plainCube(List<BlockToneSampler.QuadInfo> quads) {
