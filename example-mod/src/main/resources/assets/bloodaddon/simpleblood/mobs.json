@@ -1,0 +1,7 @@
+{
+  "_note": "The same settings as BloodRules in code. Works in resource packs too, for any mob.",
+  "minecraft:iron_golem": {
+    "type": "bloodaddon:gears",
+    "when": { "health_below": 0.5, "hit_amount": 2 }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "bloodaddon",
+  "version": "${version}",
+  "name": "Blood Addon Example",
+  "description": "Shows how to support Simple Blood: a mop, a boss and a weapon.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.bloodaddon.BloodAddon"],
+    "client": ["com.example.bloodaddon.client.BloodAddonClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "26.1.2",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "simpleblood": "*"
+  }
+}

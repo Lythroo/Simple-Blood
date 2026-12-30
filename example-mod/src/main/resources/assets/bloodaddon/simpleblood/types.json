@@ -1,0 +1,8 @@
+{
+  "_note": "Blood types can also be made without code. This one is used in mobs.json.",
+  "bloodaddon:gears": {
+    "kind": "metal",
+    "color": "#C9A227",
+    "pieces": "bloodaddon:gear"
+  }
+}
