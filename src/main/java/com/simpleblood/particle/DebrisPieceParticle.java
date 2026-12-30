@@ -46,6 +46,8 @@ public class DebrisPieceParticle extends SingleQuadParticle implements DrawnBefo
 
     private final SpriteSet sprites;
     private final com.simpleblood.BloodKind kind;
+    private final com.simpleblood.api.BloodType type;
+    private final TextureAtlasSprite ownSprite;
     private final boolean metal;
     private final boolean gib;
     private final BloodColor.Color blood;
@@ -85,6 +87,8 @@ public class DebrisPieceParticle extends SingleQuadParticle implements DrawnBefo
         this.counted = true;
         this.sprites = sprites;
         this.kind = kind;
+        this.type = BloodParticle.currentType();
+        this.ownSprite = PieceSprites.pick(type, random);
         this.metal = kind == com.simpleblood.BloodKind.METAL;
         this.gib = kind == com.simpleblood.BloodKind.LIQUID;
         this.liesFlat = gib ? random.nextBoolean() : kind != com.simpleblood.BloodKind.BONE;
@@ -130,6 +134,7 @@ public class DebrisPieceParticle extends SingleQuadParticle implements DrawnBefo
             green = ((rgb >> 8) & 0xFF) / 255f;
             blue = (rgb & 0xFF) / 255f;
         }
+        if (ownSprite != null) red = green = blue = 1f;
         this.red = red;
         this.green = green;
         this.blue = blue;
@@ -244,7 +249,7 @@ public class DebrisPieceParticle extends SingleQuadParticle implements DrawnBefo
             if (onGround) {
                 if (!landed) {
                     landed = true;
-                    if (!water) BloodSounds.pieceLanded(level, new Vec3(x, y, z), kind);
+                    if (!water) BloodSounds.pieceLanded(level, new Vec3(x, y, z), kind, type);
                     if (gib && cfg.gore.gibletTrails) splat();
                 }
                 if (!water && wantY < -0.07 && bounces < 2) {
@@ -293,17 +298,17 @@ public class DebrisPieceParticle extends SingleQuadParticle implements DrawnBefo
         bleedAt(type, x, y, z, vx, vy, vz);
     }
 
-    private void bleedAt(net.minecraft.core.particles.SimpleParticleType type, double px, double py, double pz,
+    private void bleedAt(net.minecraft.core.particles.SimpleParticleType drop, double px, double py, double pz,
                          double vx, double vy, double vz) {
         BloodParticle.setCurrentBloodColor(blood);
-        BloodParticle.setCurrentKind(com.simpleblood.BloodKind.LIQUID);
+        BloodParticle.setCurrentBlood(com.simpleblood.BloodKind.LIQUID, this.type);
         BloodParticle.setGlowing(bloodGlows);
         BloodParticle.setPaintsSurfaces(bloodPaints);
         BloodParticle.setShouldTransformToFog(true);
         BloodParticle.setEntitySizeMultiplier(bloodSize);
         BloodParticle.setBallistic(true, 1.0f);
         try {
-            com.simpleblood.ClientBloodParticleSpawner.emit(level, type, px, py, pz, vx, vy, vz);
+            com.simpleblood.ClientBloodParticleSpawner.emit(level, drop, px, py, pz, vx, vy, vz);
         } finally {
             BloodParticle.resetSpawnState();
         }
@@ -365,6 +370,10 @@ public class DebrisPieceParticle extends SingleQuadParticle implements DrawnBefo
     }
 
     private void pickSprite() {
+        if (ownSprite != null) {
+            this.setSprite(ownSprite);
+            return;
+        }
         if (metal) {
             int frame = resting ? restFrame : TUMBLE[Math.floorMod((int) Math.floor(phase), TUMBLE.length)];
             if (!resting) {

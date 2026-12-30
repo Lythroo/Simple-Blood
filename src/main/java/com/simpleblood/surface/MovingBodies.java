@@ -1,9 +1,8 @@
 package com.simpleblood.surface;
 
 import com.simpleblood.SimpleBlood;
-import com.simpleblood.SimpleBloodAPI;
-import com.simpleblood.SimpleBloodAPI.MovingStructures;
-import com.simpleblood.SimpleBloodAPI.MovingStructures.Pose;
+import com.simpleblood.api.structure.MovingStructures;
+import com.simpleblood.api.structure.StructurePose;
 import com.simpleblood.compat.SableSubLevels;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -29,10 +28,10 @@ public final class MovingBodies {
             this.hitCounter = name + ".hit";
         }
 
-        List<? extends Pose> crossing(ClientLevel level, Vec3 from, Vec3 to) {
-            List<? extends Pose> found = crossingAsGiven(level, from, to);
+        List<? extends StructurePose> crossing(ClientLevel level, Vec3 from, Vec3 to) {
+            List<? extends StructurePose> found = crossingAsGiven(level, from, to);
             if (!external || found.isEmpty()) return found;
-            Pose[] guarded = new Pose[found.size()];
+            StructurePose[] guarded = new StructurePose[found.size()];
             for (int i = 0; i < guarded.length; i++) guarded[i] = guard(found.get(i));
             return List.of(guarded);
         }
@@ -41,10 +40,10 @@ public final class MovingBodies {
             return !crossingAsGiven(level, from, to).isEmpty();
         }
 
-        private List<? extends Pose> crossingAsGiven(ClientLevel level, Vec3 from, Vec3 to) {
+        private List<? extends StructurePose> crossingAsGiven(ClientLevel level, Vec3 from, Vec3 to) {
             if (off) return List.of();
             try {
-                List<? extends Pose> found = structures.crossing(level, from, to);
+                List<? extends StructurePose> found = structures.crossing(level, from, to);
                 return found == null ? List.of() : found;
             } catch (Throwable t) {
                 fail(t);
@@ -52,7 +51,7 @@ public final class MovingBodies {
             }
         }
 
-        Pose drawn(ClientLevel level, BlockPos pos, float partialTick) {
+        StructurePose drawn(ClientLevel level, BlockPos pos, float partialTick) {
             if (off) return null;
             try {
                 return guard(structures.drawn(level, pos, partialTick));
@@ -62,7 +61,7 @@ public final class MovingBodies {
             }
         }
 
-        Pose logical(ClientLevel level, BlockPos pos) {
+        StructurePose logical(ClientLevel level, BlockPos pos) {
             if (off) return null;
             try {
                 return guard(structures.logical(level, pos));
@@ -72,7 +71,7 @@ public final class MovingBodies {
             }
         }
 
-        private Pose guard(Pose p) {
+        private StructurePose guard(StructurePose p) {
             return external && p != null ? new GuardedPose(this, p) : p;
         }
 
@@ -84,7 +83,7 @@ public final class MovingBodies {
         }
     }
 
-    private record GuardedPose(Source source, Pose pose) implements Pose {
+    private record GuardedPose(Source source, StructurePose pose) implements StructurePose {
         @Override
         public Vec3 toWorld(Vec3 plot) {
             try {
@@ -140,34 +139,34 @@ public final class MovingBodies {
 
     private static final Source CREATE = new Source("create", new MovingStructures() {
         @Override
-        public List<? extends Pose> crossing(ClientLevel level, Vec3 from, Vec3 to) {
+        public List<? extends StructurePose> crossing(ClientLevel level, Vec3 from, Vec3 to) {
             return ContraptionRides.any() ? ContraptionRides.crossing(from, to) : List.of();
         }
 
         @Override
-        public Pose drawn(ClientLevel level, BlockPos pos, float partialTick) {
+        public StructurePose drawn(ClientLevel level, BlockPos pos, float partialTick) {
             return ContraptionRides.isPlot(pos) ? ContraptionRides.drawn(pos, frame, partialTick) : null;
         }
 
         @Override
-        public Pose logical(ClientLevel level, BlockPos pos) {
+        public StructurePose logical(ClientLevel level, BlockPos pos) {
             return ContraptionRides.isPlot(pos) ? ContraptionRides.logical(pos) : null;
         }
     }, false);
 
     private static final Source SABLE = new Source("sable", new MovingStructures() {
         @Override
-        public List<? extends Pose> crossing(ClientLevel level, Vec3 from, Vec3 to) {
+        public List<? extends StructurePose> crossing(ClientLevel level, Vec3 from, Vec3 to) {
             return SableSubLevels.present() ? SableSubLevels.crossing(level, from, to) : List.of();
         }
 
         @Override
-        public Pose drawn(ClientLevel level, BlockPos pos, float partialTick) {
+        public StructurePose drawn(ClientLevel level, BlockPos pos, float partialTick) {
             return SableSubLevels.present() ? SableSubLevels.drawn(pos, frame, partialTick) : null;
         }
 
         @Override
-        public Pose logical(ClientLevel level, BlockPos pos) {
+        public StructurePose logical(ClientLevel level, BlockPos pos) {
             return SableSubLevels.present() ? SableSubLevels.logical(pos, level.getGameTime()) : null;
         }
     }, false);
@@ -187,6 +186,13 @@ public final class MovingBodies {
     public static void unregister(String name) {
         synchronized (EXTERNAL) {
             if (EXTERNAL.remove(name) != null) publish();
+        }
+    }
+
+    public static void unregister(String name, MovingStructures structures) {
+        synchronized (EXTERNAL) {
+            Source source = EXTERNAL.get(name);
+            if (source != null && source.structures == structures) unregister(name);
         }
     }
 
@@ -217,18 +223,18 @@ public final class MovingBodies {
         return false;
     }
 
-    static Pose drawn(ClientLevel level, BlockPos pos, long frame, float partialTick) {
+    static StructurePose drawn(ClientLevel level, BlockPos pos, long frame, float partialTick) {
         MovingBodies.frame = frame;
         for (Source s : sources) {
-            Pose p = s.drawn(level, pos, partialTick);
+            StructurePose p = s.drawn(level, pos, partialTick);
             if (p != null) return p;
         }
         return null;
     }
 
-    static Pose logical(ClientLevel level, BlockPos pos) {
+    static StructurePose logical(ClientLevel level, BlockPos pos) {
         for (Source s : sources) {
-            Pose p = s.logical(level, pos);
+            StructurePose p = s.logical(level, pos);
             if (p != null) return p;
         }
         return null;

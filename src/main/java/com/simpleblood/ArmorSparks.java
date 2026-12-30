@@ -1,5 +1,6 @@
 package com.simpleblood;
 
+import com.simpleblood.addon.ItemRules;
 import com.simpleblood.particle.BloodParticle;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -49,7 +50,7 @@ public final class ArmorSparks {
         if (cfg == null || ctx == null) return 1f;
         if (ctx.weapon == HitContext.Weapon.EXPLOSION || ctx.weapon == HitContext.Weapon.FALL) return 1f;
         Vec3 at = ctx.wound != null ? ctx.wound : entity.position().add(0, entity.getBbHeight() * 0.6, 0);
-        if (SimpleBloodAPI.hasMetalBody(entity)) {
+        if (SimpleBlood.hasMetalBody(entity)) {
             if (clash(source, ctx)) {
                 com.simpleblood.Tally.count("armor.metalbody");
                 Vec3 back = ctx.direction != null ? ctx.direction.scale(-1) : new Vec3(0, 1, 0);
@@ -133,13 +134,10 @@ public final class ArmorSparks {
     static Metal metalOf(ItemStack stack) {
         if (stack.isEmpty()) return null;
         Item item = stack.getItem();
+        Integer told = ItemRules.hardness(BuiltInRegistries.ITEM.getKey(item).toString());
+        if (told != null) return told == ItemRules.SOFT ? null : Metal.ofRgb(told);
         if (CACHE.containsKey(item)) return CACHE.get(item);
         Metal metal = SOFT_MARK;
-        String fullId = BuiltInRegistries.ITEM.getKey(item).toString();
-        Integer registered = SimpleBloodAPI.itemHardness(fullId);
-        if (registered != null) {
-            return registered < 0 ? null : Metal.ofRgb(registered);
-        }
         String id = BuiltInRegistries.ITEM.getKey(item).getPath();
         boolean soft = false;
         for (String s : SOFT) soft |= id.contains(s);

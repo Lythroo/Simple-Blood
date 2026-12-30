@@ -50,6 +50,7 @@ public final class SimpleBloodClient {
         Guard.run(Guard.Part.OTHER, "the Blood button or /simpleblood", () -> com.simpleblood.gui.ConfigAccess.tick(client));
         Guard.run(Guard.Part.OTHER, "reading your blood colour from your skin", SkinColours::tickOwn);
         Guard.run(Guard.Part.OTHER, "telling of mods with known issues", () -> com.simpleblood.compat.KnownIssues.tick(client));
+        Guard.run(Guard.Part.API, "reading other mods' JSON files", () -> com.simpleblood.addon.data.AddonFiles.tick(client));
         if (config != null) {
             if (Guard.ok(Guard.Part.SURFACES)) {
                 Guard.run(Guard.Part.SURFACES, "blood on blocks moving and drying", () -> com.simpleblood.surface.BloodSurfaces.tick(client));
@@ -66,6 +67,7 @@ public final class SimpleBloodClient {
             com.simpleblood.particle.BloodParticle.resetBudget();
             com.simpleblood.particle.DebrisPieceParticle.forgetLying();
             WeaponKinds.forget();
+            com.simpleblood.addon.BlockRules.levelChanged();
             activeBursts.clear();
             PendingHits.clear();
             com.simpleblood.screen.ScreenBlood.clear();

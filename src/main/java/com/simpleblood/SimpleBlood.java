@@ -1,5 +1,10 @@
 package com.simpleblood;
 
+import com.simpleblood.addon.AddonCode;
+import com.simpleblood.addon.DamageRules;
+import com.simpleblood.addon.MobRules;
+import com.simpleblood.addon.Rule;
+import com.simpleblood.api.BloodType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -29,12 +34,6 @@ public final class SimpleBlood {
         }
     }
 
-    private static SimpleBloodAPI.BloodSettings apiSettings(Identifier id) {
-        return SimpleBloodAPI.hasCustomSettings(id.toString())
-                ? SimpleBloodAPI.getEntityBloodSettings(id.toString())
-                : null;
-    }
-
     private static SimpleBloodConfig.ModdedEntities.ModdedEntitySettings moddedSettings(Identifier id) {
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
         return cfg == null ? null : cfg.moddedEntities.effective(id.toString());
@@ -53,10 +52,8 @@ public final class SimpleBlood {
         Identifier id = idOf(entity);
         if (switchedOffByPlayer(id)) return false;
 
-        SimpleBloodAPI.BloodSettings api = apiSettings(id);
-        if (api != null && api.getCanBleed() != null) {
-            return api.getCanBleed();
-        }
+        Boolean ruled = MobRules.find(entity, Rule.BLEEDS);
+        if (ruled != null) return ruled;
 
         SimpleBloodConfig.ModdedEntities.ModdedEntitySettings modded = moddedSettings(id);
         if (modded != null) {
@@ -70,10 +67,8 @@ public final class SimpleBlood {
     public static boolean shouldEntityDripAtLowHealth(LivingEntity entity) {
         Identifier id = idOf(entity);
 
-        SimpleBloodAPI.BloodSettings api = apiSettings(id);
-        if (api != null && api.getCanDripAtLowHealth() != null) {
-            return api.getCanDripAtLowHealth();
-        }
+        Boolean ruled = MobRules.find(entity, Rule.DRIPS);
+        if (ruled != null) return ruled;
 
         SimpleBloodConfig.ModdedEntities.ModdedEntitySettings modded = moddedSettings(id);
         if (modded != null) {
@@ -87,10 +82,8 @@ public final class SimpleBlood {
     public static boolean shouldEntityTransformToStains(LivingEntity entity) {
         Identifier id = idOf(entity);
 
-        SimpleBloodAPI.BloodSettings api = apiSettings(id);
-        if (api != null && api.getTransformToStains() != null) {
-            return api.getTransformToStains();
-        }
+        Boolean ruled = MobRules.find(entity, Rule.STAINS);
+        if (ruled != null) return ruled;
 
         SimpleBloodConfig.ModdedEntities.ModdedEntitySettings modded = moddedSettings(id);
         if (modded != null) {
@@ -109,10 +102,7 @@ public final class SimpleBlood {
     }
 
     public static boolean isEnvironmentalNoBleed(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        if (api != null && Boolean.TRUE.equals(api.getBleedWhenAsphyxiating())) {
-            return false;
-        }
+        if (MobRules.find(entity, Rule.BLEEDS_WITHOUT_AIR, false)) return false;
         if (entity.canBreatheUnderwater() && !entity.isInWater() && entity.getAirSupply() < entity.getMaxAirSupply()) {
             return true;
         }
@@ -126,20 +116,16 @@ public final class SimpleBlood {
     public static boolean shouldBleedFrom(LivingEntity entity, DamageSource source) {
         boolean always = alwaysBleeds(damageTypeId(source));
         if (!always && blacklisted(source)) return false;
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        if (api != null && api.getBleedPredicate() != null) {
-            try {
-                return api.getBleedPredicate().test(entity, source);
-            } catch (Exception e) {
-                LOGGER.debug("Bleed predicate threw for {}: {}",
-                        entity.getType().getDescriptionId(), e.getMessage());
-            }
+        var bleedsFrom = MobRules.find(entity, Rule.BLEEDS_FROM);
+        if (bleedsFrom != null) {
+            Boolean bleeds = AddonCode.call(bleedsFrom, "which damage draws blood", () -> bleedsFrom.test(entity, source), null);
+            if (bleeds != null) return bleeds;
         }
-        boolean bleedWhenAsphyxiating = api != null && Boolean.TRUE.equals(api.getBleedWhenAsphyxiating());
+        boolean bleedWhenAsphyxiating = MobRules.find(entity, Rule.BLEEDS_WITHOUT_AIR, false);
         if (!always && !bleedWhenAsphyxiating && isBuiltInAsphyxiation(source)) {
             return false;
         }
-        return always || !SimpleBloodAPI.isNonBleedingDamageType(source);
+        return always || !DamageRules.bloodless(source.typeHolder());
     }
 
     private static final java.util.Map<String, net.minecraft.tags.TagKey<net.minecraft.world.damagesource.DamageType>> DAMAGE_TAGS =
@@ -192,7 +178,7 @@ public final class SimpleBlood {
             }
         }
         if (type.is(DamageTypes.DROWN) || type.is(DamageTypes.IN_WALL) || type.is(DamageTypes.DRY_OUT)) return false;
-        return !SimpleBloodAPI.isNonBleedingDamageType(type);
+        return !DamageRules.bloodless(type);
     }
 
     private static String withNamespace(String id) {
@@ -226,6 +212,8 @@ public final class SimpleBlood {
 
     public static BloodKind bloodKindOf(LivingEntity entity) {
         if (Capture.kind != null && Capture.active()) return Capture.kind;
+        BloodKind ruled = MobRules.find(entity, Rule.KIND);
+        if (ruled != null) return ruled;
         if (entity instanceof net.minecraft.world.entity.player.Player) {
             SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -236,10 +224,6 @@ public final class SimpleBlood {
             }
         }
         Identifier id = idOf(entity);
-        SimpleBloodAPI.BloodSettings api = apiSettings(id);
-        if (api != null && api.getBloodKind() != null) {
-            return api.getBloodKind();
-        }
         SimpleBloodConfig.ModdedEntities.ModdedEntitySettings modded = moddedSettings(id);
         if (modded != null) {
             return modded.getKind();
@@ -283,6 +267,8 @@ public final class SimpleBlood {
     public static boolean bloodGlows(LivingEntity entity) {
         SimpleBloodConfig glowCfg = SimpleBloodClient.getConfig();
         if (glowCfg != null && !glowCfg.kinds.glow) return false;
+        Boolean ruled = MobRules.find(entity, Rule.GLOWS);
+        if (ruled != null) return ruled;
         if (glowCfg != null && entity instanceof net.minecraft.world.entity.player.Player) {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.player != null && entity.getUUID().equals(mc.player.getUUID())) {
@@ -292,8 +278,6 @@ public final class SimpleBlood {
             }
         }
         Identifier id = idOf(entity);
-        SimpleBloodAPI.BloodSettings api = apiSettings(id);
-        if (api != null && api.getGlows() != null) return api.getGlows();
         SimpleBloodConfig.ModdedEntities.ModdedEntitySettings modded = moddedSettings(id);
         if (modded != null) return modded.glows;
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
@@ -305,45 +289,36 @@ public final class SimpleBlood {
     }
 
     public static boolean leavesFootprints(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        return api == null || api.getLeavesFootprints() == null || api.getLeavesFootprints();
+        return MobRules.find(entity, Rule.FOOTPRINTS, true);
     }
 
     public static boolean createsFogUnderwater(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        if (api != null && api.getCreatesFogUnderwater() != null) {
-            return api.getCreatesFogUnderwater();
-        }
+        Boolean ruled = MobRules.find(entity, Rule.CLOUDS_WATER);
+        if (ruled != null) return ruled;
         return bloodKindOf(entity) == BloodKind.LIQUID && shouldEntityTransformToStains(entity);
     }
 
     public static boolean particlesDespawnInWater(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        if (api != null && api.getParticlesDespawnInWater() != null) {
-            return api.getParticlesDespawnInWater();
-        }
+        Boolean ruled = MobRules.find(entity, Rule.GONE_IN_WATER);
+        if (ruled != null) return ruled;
         BloodKind kind = bloodKindOf(entity);
         return kind == BloodKind.POWDER || kind == BloodKind.EMBER;
     }
 
     public static float getParticleSizeMultiplier(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        return (api != null && api.getParticleSizeMultiplier() != null) ? api.getParticleSizeMultiplier() : 1.0f;
+        return MobRules.find(entity, Rule.DROP_SIZE, 1.0f);
     }
 
     public static float getBurstIntensityMultiplier(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        return (api != null && api.getBurstIntensityMultiplier() != null) ? api.getBurstIntensityMultiplier() : 1.0f;
+        return MobRules.find(entity, Rule.HIT_AMOUNT, 1.0f);
     }
 
     public static float getThrowSpeedMultiplier(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        return api == null || api.getThrowSpeedMultiplier() == null ? 1.0f : clampThrow(api.getThrowSpeedMultiplier());
+        return clampThrow(MobRules.find(entity, Rule.THROW_SPEED, 1.0f));
     }
 
     public static float getThrowUpMultiplier(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        return api == null || api.getThrowUpMultiplier() == null ? 1.0f : clampThrow(api.getThrowUpMultiplier());
+        return clampThrow(MobRules.find(entity, Rule.THROW_UP, 1.0f));
     }
 
     private static float clampThrow(float multiplier) {
@@ -353,29 +328,32 @@ public final class SimpleBlood {
     private static final float MAX_THROW_MULTIPLIER = 10f;
 
     public static float getDripIntensityMultiplier(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        return (api != null && api.getDripIntensityMultiplier() != null) ? api.getDripIntensityMultiplier() : 1.0f;
+        return MobRules.find(entity, Rule.DRIP_AMOUNT, 1.0f);
     }
 
     public static SoundEvent getBloodSound(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        if (api != null && api.getBloodSound() != null) {
-            return api.getBloodSound();
-        }
-        return SoundEvents.POINTED_DRIPSTONE_DRIP_LAVA;
+        return MobRules.find(entity, Rule.SOUND, SoundEvents.POINTED_DRIPSTONE_DRIP_LAVA);
     }
 
-    public static SoundEvent customBloodSound(LivingEntity entity) {
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        return api != null ? api.getBloodSound() : null;
+    public static SoundEvent customBloodSound(LivingEntity entity, boolean death) {
+        SoundEvent ruled = MobRules.find(entity, Rule.SOUND);
+        BloodType type = death ? MobRules.typeOf(entity) : null;
+        boolean fromType = type != null && ruled == type.hitSound();
+        return fromType && type.deathSound() != null ? type.deathSound() : ruled;
     }
 
     public static boolean isSoundEnabledFor(LivingEntity entity) {
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
-        if (cfg == null || !cfg.soundEnabled()) {
-            return false;
-        }
-        SimpleBloodAPI.BloodSettings api = apiSettings(idOf(entity));
-        return api == null || api.getSoundEnabled() == null || api.getSoundEnabled();
+        return cfg != null && cfg.soundEnabled() && MobRules.find(entity, Rule.SOUND_ON, true);
+    }
+
+    /** Whether its body is metal, so that metal weapons strike sparks off it. */
+    public static boolean hasMetalBody(LivingEntity entity) {
+        Boolean ruled = MobRules.find(entity, Rule.METAL_BODY);
+        if (ruled != null) return ruled;
+        String armor = armorOf(entity);
+        if (armor.equals("metal")) return true;
+        if (armor.equals("armor")) return false; // armoured, not metal through and through
+        return bloodKindOf(entity) == BloodKind.METAL;
     }
 }

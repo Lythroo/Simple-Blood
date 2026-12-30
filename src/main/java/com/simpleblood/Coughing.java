@@ -1,5 +1,8 @@
 package com.simpleblood;
 
+import com.simpleblood.addon.effect.Look;
+import com.simpleblood.addon.MobRules;
+import com.simpleblood.addon.Rule;
 import com.simpleblood.particle.BloodParticle;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
@@ -92,7 +95,7 @@ public final class Coughing {
     private static boolean canCough(AbstractClientPlayer player) {
         return player.isAlive() && !player.isDeadOrDying() && !player.isCreative() && !player.isSpectator()
                 && !player.isInvisible() && !SimpleBlood.isEnvironmentalNoBleed(player)
-                && SimpleBlood.bloodKindOf(player) != BloodKind.POWDER;
+                && SimpleBlood.bloodKindOf(player) != BloodKind.POWDER && MobRules.find(player, Rule.COUGHS, true);
     }
 
     private static void cough(ClientLevel level, AbstractClientPlayer player, float severity, float amount) {
@@ -105,14 +108,7 @@ public final class Coughing {
             Vec3 look = player.getViewVector(1.0f);
             Vec3 eye = player.getEyePosition();
             double mx = eye.x + look.x * MOUTH_AHEAD, my = eye.y - MOUTH_DOWN + look.y * MOUTH_AHEAD, mz = eye.z + look.z * MOUTH_AHEAD;
-            for (int k = 0; k < drops; k++) {
-                double speed = COUGH_SPEED + RNG.nextDouble() * COUGH_SPEED_RANDOM;
-                ClientBloodParticleSpawner.emit(level, BloodParticles.BLOOD_SPLASH, mx, my, mz,
-                        look.x * speed + RNG.nextGaussian() * STRAY,
-                        look.y * speed - 0.02 + RNG.nextGaussian() * STRAY,
-                        look.z * speed + RNG.nextGaussian() * STRAY);
-            }
-            BloodSounds.cough(level, new Vec3(mx, my, mz));
+            spit(level, new Vec3(mx, my, mz), look, drops);
             Tally.count("cough.cough");
             Tally.add("cough.drop", drops);
         } finally {
@@ -121,10 +117,27 @@ public final class Coughing {
         }
     }
 
+    /** One cough from a point, for other mods. It goes the way {@code look} points, or down. */
+    public static void at(ClientLevel level, Vec3 mouth, Look look, int drops) {
+        Vec3 ahead = look.direction() == null ? new Vec3(0, -1, 0) : look.direction();
+        look.bleed(() -> spit(level, mouth, ahead, drops));
+    }
+
+    private static void spit(ClientLevel level, Vec3 mouth, Vec3 ahead, int drops) {
+        for (int k = 0; k < drops; k++) {
+            double speed = COUGH_SPEED + RNG.nextDouble() * COUGH_SPEED_RANDOM;
+            ClientBloodParticleSpawner.emit(level, BloodParticles.BLOOD_SPLASH, mouth.x, mouth.y, mouth.z,
+                    ahead.x * speed + RNG.nextGaussian() * STRAY,
+                    ahead.y * speed - 0.02 + RNG.nextGaussian() * STRAY,
+                    ahead.z * speed + RNG.nextGaussian() * STRAY);
+        }
+        BloodSounds.cough(level, mouth);
+    }
+
     private static void prepare(AbstractClientPlayer player) {
         BloodParticle.setCurrentBloodColor(BloodColor.getBloodColor(player));
         BloodParticle.setEntitySizeMultiplier(SimpleBlood.getParticleSizeMultiplier(player));
-        BloodParticle.setCurrentKind(SimpleBlood.bloodKindOf(player));
+        BloodParticle.setBloodOf(player);
         BloodParticle.setStreaks(SimpleBlood.hasFleshBlood(player));
         BloodParticle.setGlowing(SimpleBlood.bloodGlows(player));
         BloodParticle.setPaintsSurfaces(SimpleBlood.shouldEntityTransformToStains(player));

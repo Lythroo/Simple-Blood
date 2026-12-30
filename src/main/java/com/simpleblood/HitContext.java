@@ -54,6 +54,12 @@ public final class HitContext {
     private HitContext(LivingEntity entity, float damage, float severity, Vec3 direction, Vec3 sourcePos,
                        boolean crit, Weapon weapon, String item, boolean overkill, float charge, Vec3 wound, boolean smash,
                        float blast) {
+        this(entity, damage, severity, direction, sourcePos, crit, weapon, styleOf(weapon, item), overkill, charge, wound, smash, blast);
+    }
+
+    private HitContext(LivingEntity entity, float damage, float severity, Vec3 direction, Vec3 sourcePos,
+                       boolean crit, Weapon weapon, Weapon style, boolean overkill, float charge, Vec3 wound, boolean smash,
+                       float blast) {
         this.entity = entity;
         this.damage = damage;
         this.severity = severity;
@@ -61,7 +67,7 @@ public final class HitContext {
         this.sourcePos = sourcePos;
         this.crit = crit;
         this.weapon = weapon;
-        this.style = styleOf(weapon, item);
+        this.style = style;
         this.overkill = overkill;
         this.charge = charge;
         this.wound = wound;
@@ -69,10 +75,22 @@ public final class HitContext {
         this.blast = blast;
     }
 
-    public static HitContext of(LivingEntity entity, float damage, DamageSource source, boolean crit, float healthBefore) {
+    /** The same hit as another mod wants it. {@code newWeapon} is null to keep the weapon. */
+    public HitContext changed(float damage, Vec3 direction, Vec3 wound, Weapon newWeapon) {
+        Weapon weapon = newWeapon == null ? this.weapon : newWeapon;
+        return new HitContext(entity, damage, severity(entity, damage, crit), direction, sourcePos, crit, weapon,
+                newWeapon == null ? style : newWeapon, overkill, charge, wound, smash && weapon == Weapon.MACE, blast);
+    }
+
+    private static float severity(LivingEntity entity, float damage, boolean crit) {
         float max = Math.max(1.0f, entity.getMaxHealth());
         float severity = Math.min(1.0f, 0.6f * Math.min(1.0f, damage / 20.0f) + 0.4f * Math.min(1.0f, damage / max));
-        if (crit) severity = Math.min(1.0f, severity * 1.3f);
+        return crit ? Math.min(1.0f, severity * 1.3f) : severity;
+    }
+
+    public static HitContext of(LivingEntity entity, float damage, DamageSource source, boolean crit, float healthBefore) {
+        float max = Math.max(1.0f, entity.getMaxHealth());
+        float severity = severity(entity, damage, crit);
 
         Weapon weapon = weaponOf(source);
         Vec3 sourcePos = null;
@@ -175,9 +193,7 @@ public final class HitContext {
 
     public static HitContext replay(LivingEntity entity, float damage, Vec3 direction, Weapon weapon, String item, boolean crit,
                                     float charge, Vec3 wound, boolean smash) {
-        float max = Math.max(1.0f, entity.getMaxHealth());
-        float severity = Math.min(1.0f, 0.6f * Math.min(1.0f, damage / 20.0f) + 0.4f * Math.min(1.0f, damage / max));
-        if (crit) severity = Math.min(1.0f, severity * 1.3f);
+        float severity = severity(entity, damage, crit);
         Vec3 from = entity.position().add(0, entity.getBbHeight() * 0.5, 0).subtract(direction.scale(2));
         return new HitContext(entity, damage, severity, direction, from, crit, weapon, item, false, charge, wound, smash, 0f);
     }
@@ -185,7 +201,7 @@ public final class HitContext {
     public static HitContext selfBlast(LivingEntity entity) {
         float health = Math.max(1.0f, entity.getHealth());
         Vec3 middle = entity.position().add(0, entity.getBbHeight() * 0.5, 0);
-        return new HitContext(entity, health, 1.0f, null, middle, false, Weapon.EXPLOSION, null, true, 1.0f, null, false, 1.0f);
+        return new HitContext(entity, health, 1.0f, null, middle, false, Weapon.EXPLOSION, (String) null, true, 1.0f, null, false, 1.0f);
     }
 
     static Weapon styleOf(Weapon weapon) {

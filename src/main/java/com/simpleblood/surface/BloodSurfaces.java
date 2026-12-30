@@ -1,7 +1,12 @@
 package com.simpleblood.surface;
 
 import com.simpleblood.SimpleBlood;
-import com.simpleblood.SimpleBloodAPI;
+import com.simpleblood.addon.BlockRules;
+import com.simpleblood.api.BloodType;
+import com.simpleblood.api.event.BloodEvents;
+import com.simpleblood.api.event.LandEvent;
+import com.simpleblood.api.event.WashEvent;
+import com.simpleblood.api.structure.StructurePose;
 import com.simpleblood.SimpleBloodClient;
 import com.simpleblood.SimpleBloodConfig;
 import com.simpleblood.RenderThread;
@@ -44,7 +49,7 @@ public final class BloodSurfaces {
     private static ClientLevel trackedLevel;
     private static int now;
 
-    private record Deferred(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, float share, IntConsumer after) {}
+    private record Deferred(BloodType type, ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, float share, IntConsumer after) {}
 
     private static final ConcurrentLinkedQueue<Deferred> PENDING = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger pendingCount = new AtomicInteger();
@@ -146,7 +151,7 @@ public final class BloodSurfaces {
         if (!MovingBodies.any()) return hit;
         double[] best = {hit == null ? Double.MAX_VALUE : hit.point().distanceToSqr(from)};
         for (MovingBodies.Source source : MovingBodies.sources()) {
-            for (SimpleBloodAPI.MovingStructures.Pose pose : source.crossing(level, from, to)) {
+            for (StructurePose pose : source.crossing(level, from, to)) {
                 Hit h = traceIn(level, pose, from, to, moved, best);
                 if (h != null) { hit = h; com.simpleblood.Tally.count(source.hitCounter); }
             }
@@ -213,7 +218,7 @@ public final class BloodSurfaces {
         return hit;
     }
 
-    private static Hit traceIn(ClientLevel level, SimpleBloodAPI.MovingStructures.Pose pose, Vec3 from, Vec3 to, boolean moved, double[] best) {
+    private static Hit traceIn(ClientLevel level, StructurePose pose, Vec3 from, Vec3 to, boolean moved, double[] best) {
         Hit inPlot = traceWorld(level, moved ? pose.lastToPlot(from) : pose.toPlot(from), pose.toPlot(to));
         if (inPlot == null) return null;
         Vec3 seen = pose.toWorld(inPlot.point());
@@ -428,6 +433,21 @@ public final class BloodSurfaces {
         }
     }
 
+    public static int depositOf(BloodType type, ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, float share) {
+        BloodCharacter before = CanvasTile.painting;
+        CanvasTile.painting = BloodCharacter.of(type);
+        try {
+            return depositAged(level, hit, colour, pixels, travel, powder, share);
+        } finally {
+            CanvasTile.painting = before;
+        }
+    }
+
+    /** The type of the blood running or dripping right now, or null. Render thread. */
+    public static BloodType paintingType() {
+        return CanvasTile.painting.type();
+    }
+
     public static int deposit(ClientLevel level, Hit hit, int colour, int pixels) {
         return deposit(level, hit, colour, pixels, null);
     }
@@ -462,8 +482,20 @@ public final class BloodSurfaces {
             return NOTHING;
         }
         if (!RenderThread.on()) {
-            depositLater(level, hit, colour, pixels, travel, powder, CanvasTile.landingShare, null);
+            depositLater(null, level, hit, colour, pixels, travel, powder, CanvasTile.landingShare, null);
             return ONTO_SURFACE;
+        }
+        switch (BlockRules.of(blockState(level, hit.pos()))) {
+            case NO_BLOOD -> { return NOTHING; }
+            case SOAKS_UP -> { return ONTO_SURFACE; }
+            default -> { }
+        }
+        if (BloodEvents.LANDS.wanted()) {
+            LandEvent landing = new LandEvent(level, hit.pos(), hit.face(), hit.point(), colour, pixels, paintingType());
+            BloodEvents.LANDS.post(landing);
+            if (landing.isCancelled()) return ONTO_SURFACE;
+            colour = landing.packedColor();
+            pixels = landing.amount();
         }
         if (!powder && inCauldronWater(level, hit.point().x, hit.point().y, hit.point().z)) {
             intoCauldron(level, hit.point(), colour);
@@ -522,10 +554,10 @@ public final class BloodSurfaces {
     }
 
     public static void depositLater(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, IntConsumer after) {
-        depositLater(level, hit, colour, pixels, travel, powder, 0f, after);
+        depositLater(null, level, hit, colour, pixels, travel, powder, 0f, after);
     }
 
-    public static void depositLater(ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, float share, IntConsumer after) {
+    public static void depositLater(BloodType type, ClientLevel level, Hit hit, int colour, int pixels, Vec3 travel, boolean powder, float share, IntConsumer after) {
         if (hit == null || level == null || !com.simpleblood.Guard.ok(com.simpleblood.Guard.Part.SURFACES)) {
             com.simpleblood.Tally.count("drop.later.refused");
             return;
@@ -535,7 +567,7 @@ public final class BloodSurfaces {
             com.simpleblood.Tally.count("drop.later.full");
             return;
         }
-        PENDING.add(new Deferred(level, hit, colour, pixels, travel, powder, share, after));
+        PENDING.add(new Deferred(type, level, hit, colour, pixels, travel, powder, share, after));
     }
 
     private static void drainPending(ClientLevel level) {
@@ -546,7 +578,7 @@ public final class BloodSurfaces {
                 com.simpleblood.Tally.count("drop.later.otherlevel");
                 continue;
             }
-            int result = depositAged(d.level(), d.hit(), d.colour(), d.pixels(), d.travel(), d.powder(), d.share());
+            int result = depositOf(d.type(), d.level(), d.hit(), d.colour(), d.pixels(), d.travel(), d.powder(), d.share());
             com.simpleblood.Tally.count(result == NOTHING ? "drop.later.nothing" : "drop.later.painted");
             if (d.after() != null) d.after().accept(result);
         }
@@ -610,7 +642,7 @@ public final class BloodSurfaces {
 
     private static void runDownBoard(CanvasTile tile, int px, int py, int colour, int pixels) {
         int runs = pixels >= 6 ? 2 : 1;
-        int budget = Math.max(2, Math.min(tile.ph, Math.round(tile.ph * (0.25f + pixels / 24f))));
+        int budget = CanvasTile.painting.reach(Math.max(2, Math.min(tile.ph, Math.round(tile.ph * (0.25f + pixels / 24f)))));
         for (int r = 0; r < runs; r++) {
             int col = clampPixel(px + (runs > 1 ? (r == 0 ? -1 : 1) * (1 + RNG.nextInt(2)) : 0), tile.pw);
             int row = -1;
@@ -682,7 +714,7 @@ public final class BloodSurfaces {
         RunKey key = new RunKey(side.key, column);
         Integer until = RUN_COOLDOWN.get(key);
         if (until != null && until > now) return false;
-        int budget = RUN_SIM.pour(tile, px, py);
+        int budget = CanvasTile.painting.reach(RUN_SIM.pour(tile, px, py));
         if (budget == 0) {
             RUN_COOLDOWN.put(key, now + 20);
             return false;
@@ -722,6 +754,14 @@ public final class BloodSurfaces {
                     p.x, p.y, p.z, 0, -0.01, 0);
         } finally {
             com.simpleblood.particle.BloodFogParticle.setGlowing(false);
+        }
+    }
+
+    /** A cloud under water, for other mods. Nothing outside water. */
+    public static void cloudAt(ClientLevel level, Vec3 at, int colour, int wisps) {
+        if (!inFluid(level, BlockPos.containing(at))) return;
+        for (int i = 0; i < Math.min(40, wisps); i++) {
+            fogAt(level, at.add((RNG.nextDouble() - 0.5) * 0.5, (RNG.nextDouble() - 0.5) * 0.3, (RNG.nextDouble() - 0.5) * 0.5), colour);
         }
     }
 
@@ -778,6 +818,7 @@ public final class BloodSurfaces {
 
     private static final class Run extends RunSim.Run {
         final int depth;
+        final BloodCharacter character = CanvasTile.painting;
         int travelled;
         int waterRow = -1;
         Hit floor;
@@ -838,12 +879,21 @@ public final class BloodSurfaces {
 
     private static void advanceRuns(ClientLevel level) {
         if (RUNS.isEmpty()) return;
+        try {
+            stepRuns(level);
+        } finally {
+            CanvasTile.painting = BloodCharacter.NORMAL;
+        }
+    }
+
+    private static void stepRuns(ClientLevel level) {
         SimpleBloodConfig.SurfaceSettings s = settings();
         int lifetime = lifetimeTicks(s);
         boolean pattern = !"block".equals(s.highlightMode);
         List<Run> snapshot = new ArrayList<>(RUNS);
         for (Run run : snapshot) {
             if (!RUN_SIM.due(run)) continue;
+            CanvasTile.painting = run.character;
             if (TILES.get(run.tile.key) != run.tile || run.remaining <= 0) {
                 RUNS.remove(run);
                 continue;
@@ -1281,7 +1331,7 @@ public final class BloodSurfaces {
 
     private static Slope slopeNow(ClientLevel level, CanvasTile tile) {
         boolean lid = tile.swayPivot != null && SignFaces.lidded(tile.state);
-        SimpleBloodAPI.MovingStructures.Pose sub = subLevelPose(level, tile);
+        StructurePose sub = subLevelPose(level, tile);
         com.simpleblood.compat.CreateKinetics.Part spin = spinOf(level, tile);
         if (!lid && sub == null && spin == null) return null;
         Vec3 u = new Vec3(tile.ux, tile.uy, tile.uz), v = new Vec3(tile.vx, tile.vy, tile.vz), n = new Vec3(tile.nx, tile.ny, tile.nz);
@@ -1309,10 +1359,10 @@ public final class BloodSurfaces {
         return tile.slope;
     }
 
-    private static SimpleBloodAPI.MovingStructures.Pose subLevelPose(ClientLevel level, CanvasTile tile) {
+    private static StructurePose subLevelPose(ClientLevel level, CanvasTile tile) {
         boolean riding = ContraptionRides.isPlot(tile.pos);
         if (!riding && (Boolean.FALSE.equals(tile.onSubLevel) || !MovingBodies.any())) return null;
-        SimpleBloodAPI.MovingStructures.Pose pose = MovingBodies.logical(level, tile.pos);
+        StructurePose pose = MovingBodies.logical(level, tile.pos);
         if (!riding && tile.onSubLevel == null) tile.onSubLevel = pose != null;
         return pose;
     }
@@ -1334,7 +1384,7 @@ public final class BloodSurfaces {
             if (before) a -= spin.rpm() * 2 * Math.PI / 60 / 20;
             p = spun(spin, p, a);
         }
-        SimpleBloodAPI.MovingStructures.Pose sub = subLevelPose(level, tile);
+        StructurePose sub = subLevelPose(level, tile);
         if (sub == null) return p;
         return before ? sub.lastToWorld(p) : sub.toWorld(p);
     }
@@ -1420,7 +1470,7 @@ public final class BloodSurfaces {
         Vec3 n = SurfaceRenderer.swing(new Vec3(tile.nx, tile.ny, tile.nz), part.axis, a);
         Vec3 at = part.centre.add(r).add(n.scale(FLING_CLEAR)).add(out.lengthSqr() > 1.0e-6 ? out.normalize().scale(FLING_CLEAR) : Vec3.ZERO);
         Vec3 velocity = surfaceVelocity(level, tile, tile.pixelCenter(unit[0], unit[1]));
-        SimpleBloodAPI.MovingStructures.Pose sub = subLevelPose(level, tile);
+        StructurePose sub = subLevelPose(level, tile);
         if (sub != null) at = sub.toWorld(at);
         BloodParticle.spawnFlung(level, at.x, at.y, at.z, unit[2], 1, velocity.x, velocity.y, velocity.z);
         com.simpleblood.Tally.count("create.fling");
@@ -2005,7 +2055,7 @@ public final class BloodSurfaces {
 
     private static CanvasTile tileAt(ClientLevel level, BlockPos pos, Direction face, Vec3 point, boolean create) {
         BlockState state = blockState(level, pos);
-        if (sways(state)) return null;
+        if (sways(state) || !BlockRules.holdsBlood(state)) return null;
         if (com.simpleblood.compat.CreateKinetics.present()) {
             CreateParts.Model part = CreateParts.of(state);
             if ((part != null && part.partOnly()) || CreateParts.isWheelHelper(state)) {
@@ -2959,6 +3009,7 @@ public final class BloodSurfaces {
                     colours.add(w[2]);
                 }
                 cloudUp(level, at, colours);
+                if (BloodEvents.WASHED.wanted()) BloodEvents.WASHED.post(new WashEvent(level, at.get(0), 1));
             }
             if (tile.isEmpty()) {
                 remove(tile);
@@ -3020,22 +3071,27 @@ public final class BloodSurfaces {
         remove(oldest);
     }
 
-    public static void washAround(ClientLevel level, Vec3 at, double radius, int ticks) {
-        if (TILES.isEmpty()) return;
+    /** Returns whether there was blood to wash. */
+    public static boolean washAround(ClientLevel level, Vec3 at, double radius, int ticks) {
+        if (TILES.isEmpty()) return false;
         com.simpleblood.Tally.count("surface.washed");
-        ageAround(at, radius, ticks, true);
+        return ageAround(at, radius, ticks, true);
     }
 
     public static void dryAround(Vec3 at, double radius, int ticks) {
         ageAround(at, radius, ticks, false);
     }
 
-    private static void ageAround(Vec3 at, double radius, int ticks, boolean water) {
+    private static boolean ageAround(Vec3 at, double radius, int ticks, boolean water) {
         double r2 = radius * radius;
+        boolean found = false;
         for (CanvasTile tile : TILES.values()) {
             double dx = tile.pos.getX() + 0.5 - at.x, dy = tile.pos.getY() + 0.5 - at.y, dz = tile.pos.getZ() + 0.5 - at.z;
-            if (dx * dx + dy * dy + dz * dz <= r2) tile.accelerateAging(ticks, now, water);
+            if (dx * dx + dy * dy + dz * dz > r2) continue;
+            tile.accelerateAging(ticks, now, water);
+            found = true;
         }
+        return found;
     }
 
     private static void remove(CanvasTile tile) {

@@ -1,5 +1,8 @@
 package com.simpleblood;
 
+import com.simpleblood.addon.MobColor;
+import com.simpleblood.addon.MobRules;
+import com.simpleblood.addon.Rule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -48,6 +51,10 @@ public final class BloodColor {
 
         SimpleBloodConfig config = SimpleBloodClient.getConfig();
 
+        MobColor ruled = MobRules.find(entity, Rule.COLOR);
+        Integer rgb = ruled == null ? null : ruled.of(entity);
+        if (rgb != null) return addColorVariation(new Color(rgb));
+
         if (entityType.equals("player") && config != null) {
             Minecraft client = Minecraft.getInstance();
             if (client.player != null) {
@@ -58,16 +65,6 @@ public final class BloodColor {
                 return addColorVariation(carried != SkinColours.NONE
                         ? new Color(carried)
                         : config.player.getOtherPlayersColor());
-            }
-        }
-
-        if (SimpleBloodAPI.hasCustomSettings(fullEntityId)) {
-            SimpleBloodAPI.BloodSettings apiSettings = SimpleBloodAPI.getEntityBloodSettings(fullEntityId);
-            if (apiSettings != null) {
-                Integer rgb = apiSettings.resolveColorRGB(entity);
-                if (rgb != null) {
-                    return addColorVariation(new Color(rgb));
-                }
             }
         }
 

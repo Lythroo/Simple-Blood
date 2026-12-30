@@ -40,15 +40,24 @@ public final class ScreenBlood {
         float amount = cfg.screenBlood.amount / 100f * cfg.masterAmount();
         float wanted = (own ? 1.5f + ctx.severity * 4f : 0.5f + ctx.severity * 1.5f) * amount;
         int count = (int) wanted + (RNG.nextFloat() < wanted - (int) wanted ? 1 : 0);
-        for (int i = 0; i < count; i++) add(entity, cfg.screenBlood, own ? 1f : 0.65f);
+        for (int i = 0; i < count; i++) add(colourOf(entity), cfg.screenBlood, own ? 1f : 0.65f);
         if (count > 0) Tally.count(own ? "screen.own" : "screen.close");
     }
 
-    private static void add(LivingEntity entity, SimpleBloodConfig.ScreenBloodSettings settings, float size) {
+    /** Splats of another mod's making. The player's settings still decide whether and how much. */
+    public static void splat(int rgb, int count) {
+        SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
+        Minecraft mc = Minecraft.getInstance();
+        if (!cfg.screenBlood.enabled || mc.player == null || !firstPerson(mc)) return;
+        int wanted = Math.min(MAX_SPLATS, Math.round(count * cfg.screenBlood.amount / 100f * cfg.masterAmount()));
+        for (int i = 0; i < wanted; i++) add(rgb, cfg.screenBlood, 1f);
+    }
+
+    private static void add(int colour, SimpleBloodConfig.ScreenBloodSettings settings, float size) {
         if (SPLATS.size() >= MAX_SPLATS) SPLATS.remove(0);
         float scale = size * (0.7f + RNG.nextFloat() * 0.6f);
         int lifetime = Math.round(settings.lifetimeSeconds * 20 * (0.8f + RNG.nextFloat() * 0.4f));
-        SPLATS.add(ScreenSplat.random(RNG, scale, colourOf(entity), lifetime));
+        SPLATS.add(ScreenSplat.random(RNG, scale, colour, lifetime));
     }
 
     private static int colourOf(LivingEntity entity) {

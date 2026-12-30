@@ -1,5 +1,7 @@
 package com.simpleblood.surface;
 
+import com.simpleblood.api.event.BloodEvents;
+import com.simpleblood.api.event.StepEvent;
 import com.simpleblood.SimpleBloodClient;
 import com.simpleblood.SimpleBloodConfig;
 import com.simpleblood.BloodSounds;
@@ -192,6 +194,7 @@ public final class Footprints {
                 if (taken < 2 && d >= 2 && t.scoop(px, py)) taken++;
             }
             if (found > 0) {
+                if (steppingRefused(entity, foot, colour)) continue;
                 float max = cfg.surfaces.footprintSteps;
                 float before = feet.wet;
                 feet.wet = Math.min(max, feet.wet + Math.min(max, found * 0.75f));
@@ -218,16 +221,38 @@ public final class Footprints {
             float max = cfg.surfaces.footprintSteps;
             float strength = Math.min(1f, feet.wet / max);
             feet.wet -= gait.quadruped() ? 0.5f : 1f;
-            int lifetime = cfg.surfaces.lastsForever() ? CanvasTile.FOREVER : Math.max(40, cfg.surfaces.lifetimeSeconds * 20 / 2);
-            boolean pattern = !"block".equals(cfg.surfaces.highlightMode);
-            for (int[] c : fade(cells, strength, rng)) {
-                Vec3 p = foot.add(c[0] * ps, 0, c[1] * ps);
-                CanvasTile t = topTile(level, p, cache, true);
-                if (t == null) continue;
-                Vec3 hp = hitPoint(t, p);
-                t.paintPrint(t.pixelX(hp), t.pixelY(hp), feet.colour, now, lifetime, rng, pattern, feet.powder);
-            }
+            press(level, foot, fade(cells, strength, rng), feet.colour, feet.powder, cfg.surfaces, cache);
         }
+    }
+
+    private static void press(ClientLevel level, Vec3 foot, List<int[]> cells, int colour, boolean powder,
+                              SimpleBloodConfig.SurfaceSettings s, Map<BlockPos, CanvasTile> cache) {
+        double ps = 1.0 / (s.resolution == 16 ? 16 : 8);
+        int lifetime = s.lastsForever() ? CanvasTile.FOREVER : Math.max(40, s.lifetimeSeconds * 20 / 2);
+        boolean pattern = !"block".equals(s.highlightMode);
+        for (int[] c : cells) {
+            Vec3 p = foot.add(c[0] * ps, 0, c[1] * ps);
+            CanvasTile t = topTile(level, p, cache, true);
+            if (t == null) continue;
+            Vec3 hp = hitPoint(t, p);
+            t.paintPrint(t.pixelX(hp), t.pixelY(hp), colour, BloodSurfaces.now(), lifetime, level.getRandom(), pattern, powder);
+        }
+    }
+
+    /** One print of a player's foot, for other mods. The toes point {@code ahead}. */
+    public static void print(ClientLevel level, Vec3 at, Vec3 ahead, int colour, boolean powder) {
+        SimpleBloodConfig.SurfaceSettings s = SimpleBloodClient.getConfig().surfaces;
+        if (!s.enabled || !s.footprints) return;
+        Sole sole = humanoid(s.resolution == 16 ? 16 : 8).sole();
+        Vec3 flat = new Vec3(ahead.x, 0, ahead.z).normalize();
+        press(level, at, rasterise(sole, flat.x, flat.z, 0), colour, powder, s, new HashMap<>(4));
+    }
+
+    private static boolean steppingRefused(LivingEntity entity, Vec3 foot, int colour) {
+        if (!BloodEvents.STEPPED_IN.wanted()) return false;
+        StepEvent event = new StepEvent(entity, foot, colour & 0xFFFFFF);
+        BloodEvents.STEPPED_IN.post(event);
+        return event.isCancelled();
     }
 
     private static float walked(net.minecraft.client.player.AbstractClientPlayer player) {

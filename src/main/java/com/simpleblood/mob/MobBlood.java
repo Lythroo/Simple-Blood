@@ -1,5 +1,7 @@
 package com.simpleblood.mob;
 
+import com.simpleblood.addon.MobRules;
+import com.simpleblood.addon.Rule;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simpleblood.BloodColor;
@@ -10,6 +12,8 @@ import com.simpleblood.HitContext;
 import com.simpleblood.SimpleBlood;
 import com.simpleblood.SimpleBloodClient;
 import com.simpleblood.SimpleBloodConfig;
+import com.simpleblood.api.event.BloodEvents;
+import com.simpleblood.api.event.LandOnBodyEvent;
 import com.simpleblood.particle.BloodParticle;
 import com.simpleblood.surface.BloodCanvasAtlas;
 import com.simpleblood.surface.SurfaceRenderer;
@@ -191,6 +195,8 @@ public final class MobBlood {
             coat = new MobCoat(e.getId(), colourOf(e));
             coat.model(e);
             COATS.put(e.getId(), coat);
+        } else {
+            coat.colour = colourOf(e);
         }
         float amount = Math.max(0, cfg.mobCoat.amount) / 100f;
         if (amount <= 0) return;
@@ -428,7 +434,7 @@ public final class MobBlood {
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
         if (cfg == null || !cfg.surfaces.enabled || !cfg.surfaces.corpsePools) return;
         if (SimpleBlood.bloodKindOf(e) != BloodKind.LIQUID || !SimpleBlood.shouldEntityTransformToStains(e)) return;
-        if (!com.simpleblood.SimpleBloodAPI.leavesPool(e)) return;
+        if (!MobRules.find(e, Rule.POOL, true)) return;
         com.simpleblood.Tally.count("corpse.told");
         if (BLED_OUT.contains(e.getId())) return;
         if (CORPSES.size() < 64) CORPSES.putIfAbsent(e.getId(), new Corpse(e, colourOf(e)));
@@ -606,8 +612,12 @@ public final class MobBlood {
         }
     }
 
-    public static void landedCarried(LivingEntity e, Vec3 at, Vec3 dir, int colour, int carried) {
+    public static void landedCarried(LivingEntity e, Vec3 at, Vec3 dir, int landing, int carried) {
         if (carried == 0 || !catchesDrops() || !takesBlood(e)) return;
+        LandOnBodyEvent event = new LandOnBodyEvent(e, at, landing);
+        BloodEvents.LANDS_ON_BODY.post(event);
+        if (event.isCancelled()) return;
+        int colour = event.packedColor();
         com.simpleblood.Tally.count("coat.landed");
         MobCoat coat = COATS.get(e.getId());
         if (coat == null) {
@@ -625,15 +635,18 @@ public final class MobBlood {
         return level.getBlockState(e.blockPosition()).is(net.minecraft.world.level.block.Blocks.WATER_CAULDRON);
     }
 
-    public static void washAround(ClientLevel level, Vec3 at, double radius, int ticks) {
-        if (COATS.isEmpty()) return;
+    /** Returns whether anybody there had blood on. */
+    public static boolean washAround(ClientLevel level, Vec3 at, double radius, int ticks) {
+        boolean found = false;
         for (MobCoat coat : COATS.values()) {
             Entity e = level.getEntity(coat.entityId);
             if (e != null && e.position().add(0, e.getBbHeight() * 0.5, 0).distanceToSqr(at) <= radius * radius) {
                 com.simpleblood.Tally.count("coat.washed");
                 coat.rinsed = Math.max(coat.rinsed, ticks);
+                found = true;
             }
         }
+        return found;
     }
 
     public static boolean hiddenByRagdoll(LivingEntity e) {
@@ -642,7 +655,7 @@ public final class MobBlood {
 
     private static boolean takesBlood(LivingEntity e) {
         if (e instanceof net.minecraft.world.entity.player.Player && !settings().players) return false;
-        return com.simpleblood.SimpleBloodAPI.takesBloodOnBody(e);
+        return MobRules.find(e, Rule.ON_BODY, true);
     }
 
     public static boolean catchesDrops() {
@@ -650,8 +663,12 @@ public final class MobBlood {
         return cfg != null && cfg.mobCoat.enabled && cfg.mobCoat.amount > 0;
     }
 
-    public static void landed(LivingEntity e, Vec3 at, Vec3 dir, int colour, float size) {
+    public static void landed(LivingEntity e, Vec3 at, Vec3 dir, int landing, float size) {
         if (!catchesDrops() || !takesBlood(e)) return;
+        LandOnBodyEvent event = new LandOnBodyEvent(e, at, landing);
+        BloodEvents.LANDS_ON_BODY.post(event);
+        if (event.isCancelled()) return;
+        int colour = event.packedColor();
         com.simpleblood.Tally.count("coat.landed");
         MobCoat coat = COATS.get(e.getId());
         if (coat == null) {

@@ -52,7 +52,7 @@ final class MobCoat {
     record Drip(Vec3 at, int colour) {}
 
     int entityId;
-    final int colour;
+    int colour;
     final Map<Object, MobFace> faces = new java.util.HashMap<>();
     final List<Splat> pending = new ArrayList<>();
     final List<Drip> drips = new ArrayList<>();

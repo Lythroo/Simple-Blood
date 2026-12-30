@@ -5,7 +5,7 @@ import com.simpleblood.SimpleBlood;
 import com.simpleblood.SimpleBloodClient;
 import com.simpleblood.HitContext;
 import com.simpleblood.ClientBloodBurstTask;
-import com.simpleblood.ClientBloodParticleSpawner;
+import com.simpleblood.addon.HitHooks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -286,6 +286,7 @@ public class LivingEntityMixin implements BloodEntityAccess {
         if (!died && now - simpleblood$lastDamageTime < SimpleBloodClient.getConfig().damageCooldownMs()) {
             return;
         }
+        long lastDamageBefore = simpleblood$lastDamageTime;
         simpleblood$lastDamageTime = now;
 
         var cfg = SimpleBloodClient.getConfig();
@@ -299,25 +300,35 @@ public class LivingEntityMixin implements BloodEntityAccess {
         if (SimpleBlood.shouldEntityBleed(entity)) {
             SimpleBlood.LOGGER.debug("Spawning blood burst for {} with damage {}",
                     entity.getType().getDescriptionId(), damage);
-            HitContext ctx = HitContext.of(entity, damage, source, simpleblood$critRecently(), previous);
-            simpleblood$lastContext = ctx;
-            com.simpleblood.Tally.count("hit");
-            com.simpleblood.Tally.count("hit." + ctx.weapon);
-            if (ctx.smash) com.simpleblood.Tally.count("hit.smash");
+            HitContext met = HitContext.of(entity, damage, source, simpleblood$critRecently(), previous);
+            simpleblood$lastContext = met;
             simpleblood$lastContextTick = entity.tickCount;
-            simpleblood$setWound(ctx.wound);
-            if (died) com.simpleblood.compat.PhysicsModRagdolls.killedByShot(entity, ctx);
-            else com.simpleblood.mob.BulletWounds.hit(entity, ctx);
-            float through = com.simpleblood.ArmorSparks.hit(clientWorld, entity, ctx, source);
-            if (through < 1f) com.simpleblood.Tally.count("armor.absorbed");
-            SimpleBloodClient.addBurstTask(new ClientBloodBurstTask(clientWorld, entity, ctx).scaled(through));
-            if (!died && through >= 1f) com.simpleblood.Giblets.hit(clientWorld, entity, ctx);
-            if (!playerDied) com.simpleblood.mob.MobBlood.hit(entity, ctx);
-            com.simpleblood.Guard.run(com.simpleblood.Guard.Part.OVERLAY, "blood hitting your screen", () -> com.simpleblood.screen.ScreenBlood.hit(entity, ctx));
-            if (playerDied && cfg.deathBurstEnabled()) {
-                ClientBloodParticleSpawner.spawnBloodOnDeath(clientWorld, entity, ctx);
+            HitHooks.Blow blow = HitHooks.beforeHit(met, source);
+            if (blow == null) {
+                simpleblood$lastDamageTime = lastDamageBefore;
+            } else {
+                simpleblood$lastContext = blow.hit();
+                blow.play(() -> simpleblood$bleed(clientWorld, entity, blow, source, died));
             }
+            if (playerDied && cfg.deathBurstEnabled()) HitHooks.die(clientWorld, simpleblood$lastContext, source);
         }
+    }
+
+    @Unique
+    private void simpleblood$bleed(ClientLevel level, LivingEntity entity, HitHooks.Blow blow, DamageSource source, boolean died) {
+        HitContext ctx = blow.hit();
+        com.simpleblood.Tally.count("hit");
+        com.simpleblood.Tally.count("hit." + ctx.weapon);
+        if (ctx.smash) com.simpleblood.Tally.count("hit.smash");
+        simpleblood$setWound(ctx.wound);
+        if (died) com.simpleblood.compat.PhysicsModRagdolls.killedByShot(entity, ctx);
+        else com.simpleblood.mob.BulletWounds.hit(entity, ctx);
+        float through = com.simpleblood.ArmorSparks.hit(level, entity, ctx, source);
+        if (through < 1f) com.simpleblood.Tally.count("armor.absorbed");
+        SimpleBloodClient.addBurstTask(new ClientBloodBurstTask(level, entity, ctx).scaled(through).ruledBy(blow.rules()));
+        if (!died && through >= 1f) com.simpleblood.Giblets.hit(level, entity, ctx);
+        if (!(died && entity instanceof Player)) com.simpleblood.mob.MobBlood.hit(entity, ctx);
+        com.simpleblood.Guard.run(com.simpleblood.Guard.Part.OVERLAY, "blood hitting your screen", () -> com.simpleblood.screen.ScreenBlood.hit(entity, ctx));
     }
 
     @Inject(method = "die", at = @At("HEAD"))
@@ -374,7 +385,7 @@ public class LivingEntityMixin implements BloodEntityAccess {
                     ? simpleblood$lastContext
                     : simpleblood$deathBlow(entity, cause);
             com.simpleblood.Tally.count("death");
-            ClientBloodParticleSpawner.spawnBloodOnDeath(clientWorld, entity, ctx);
+            HitHooks.die(clientWorld, ctx, cause);
         }
     }
 

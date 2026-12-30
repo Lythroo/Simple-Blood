@@ -1,6 +1,8 @@
 package com.simpleblood.surface;
 
 import com.simpleblood.BloodColor;
+import com.simpleblood.addon.BlockRules;
+import com.simpleblood.api.BlockBlood;
 import com.simpleblood.surface.store.SavedTile;
 
 import com.mojang.blaze3d.platform.NativeImage;
@@ -137,6 +139,7 @@ public final class CanvasTile {
         this.face = Direction.UP;
         this.custom = true;
         this.state = state;
+        this.rinses = rinses(state);
         this.res = res;
         this.lastTouched = now;
         this.ox = origin.x; this.oy = origin.y; this.oz = origin.z;
@@ -168,6 +171,7 @@ public final class CanvasTile {
         this.custom = false;
         this.nx = face.getStepX(); this.ny = face.getStepY(); this.nz = face.getStepZ();
         this.state = state;
+        this.rinses = rinses(state);
         this.res = res;
         this.lastTouched = now;
 
@@ -505,6 +509,7 @@ public final class CanvasTile {
 
     void rebind(BlockState newState) {
         this.state = newState;
+        this.rinses = rinses(newState);
     }
 
     boolean paintable(int px, int py) {
@@ -558,6 +563,25 @@ public final class CanvasTile {
     }
 
     static float landingShare;
+
+    /** The blood being painted right now, on the render thread. */
+    static BloodCharacter painting = BloodCharacter.NORMAL;
+    private BloodCharacter character = BloodCharacter.NORMAL;
+    private boolean rinses;
+    private static final int RINSE_TICKS = 5 * 20;
+
+    BloodCharacter character() {
+        return character;
+    }
+
+    private int lastingHere(int lifetime) {
+        if (rinses) return RINSE_TICKS;
+        return lastsForever(lifetime) ? lifetime : painting.lasting(lifetime);
+    }
+
+    private static boolean rinses(BlockState state) {
+        return BlockRules.of(state) == BlockBlood.WASHES_OFF;
+    }
 
     float lifeShare(int px, int py, int now) {
         int i = py * pw + px;
@@ -929,16 +953,18 @@ public final class CanvasTile {
             py = i / pw;
         }
         int mixed = colour;
+        int lasting = lastingHere(lifetime);
+        character = painting;
         if (tone[i] == EMPTY) {
             count++;
             depth[i] = 1;
-            life[i] = lifeFor(lifetime, rng);
+            life[i] = lifeFor(lasting, rng);
             born[i] = now - Math.round(landingShare * span(i));
         } else {
             mixed = com.simpleblood.BloodMix.join(rgb[i], depth[i], colour, 1,
                     com.simpleblood.BloodMix.wetness(now, born[i], span(i)), spot(px, py, 0), rng.nextFloat());
             depth[i] = (byte) Math.min(MAX_DEPTH, depth[i] + 1);
-            if (lastsForever(lifetime) && !forever(i)) life[i] = lifeFor(lifetime, rng);
+            if (lastsForever(lasting) && !forever(i)) life[i] = lifeFor(lasting, rng);
             int back = landingShare > 0.25f ? Math.round(landingShare * span(i)) : span(i) / 4;
             born[i] = Math.max(born[i], now - back);
         }
@@ -1251,7 +1277,17 @@ public final class CanvasTile {
     private static int unpackY(long k) { return (int) k; }
 
     boolean relax(FlowContext ctx, RandomSource rng, int now, int lifetime, boolean pattern) {
-        if (custom || face != Direction.UP || count == 0) return false;
+        if (custom || face != Direction.UP || count == 0 || character.staysPut()) return false;
+        BloodCharacter before = painting;
+        painting = character;
+        try {
+            return spread(ctx, rng, now, lifetime, pattern, character.spreadsFrom(SPREAD_DEPTH));
+        } finally {
+            painting = before;
+        }
+    }
+
+    private boolean spread(FlowContext ctx, RandomSource rng, int now, int lifetime, boolean pattern, int spreadDepth) {
         boolean anyMoved = false;
         java.util.Arrays.fill(moved, false);
         int n = tone.length;
@@ -1276,15 +1312,15 @@ public final class CanvasTile {
                     if (!paintable(nx, ny)) continue;
                     int j = ny * pw + nx;
                     int nd = depth[j];
-                    if (nd == 0 ? d >= SPREAD_DEPTH : d - nd >= 2) {
+                    if (nd == 0 ? d >= spreadDepth : d - nd >= 2) {
                         if (nd < bestDepth) { bestDepth = nd; bestKind = 0; bestIdx = j; }
                     }
                 } else if (ctx != null) {
-                    CanvasTile other = ctx.across(this, nx, ny, xy, d >= SPREAD_DEPTH);
+                    CanvasTile other = ctx.across(this, nx, ny, xy, d >= spreadDepth);
                     if (other != null && !other.paintable(xy[0], xy[1])) other = null;
                     if (other != null) {
                         int nd = other.depthAt(xy[0], xy[1]);
-                        if ((nd == 0 ? d >= SPREAD_DEPTH : d - nd >= 2) && nd < bestDepth) {
+                        if ((nd == 0 ? d >= spreadDepth : d - nd >= 2) && nd < bestDepth) {
                             bestDepth = nd; bestKind = 1; bestTile = other; bestX = xy[0]; bestY = xy[1];
                         }
                     } else if (ctx.canDrain(this, nx, ny)) {

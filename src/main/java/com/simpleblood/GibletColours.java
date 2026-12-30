@@ -1,6 +1,8 @@
 package com.simpleblood;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.simpleblood.addon.MobRules;
+import com.simpleblood.addon.Rule;
 import com.simpleblood.surface.Pixels;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,8 +25,8 @@ public final class GibletColours {
     public static int of(LivingEntity entity, int blood) {
         Integer own = parse(SimpleBlood.gibletsOf(entity));
         if (own != null) return own;
-        Integer api = SimpleBloodAPI.gibletColour(entity);
-        if (api != null) return api & 0xFFFFFF;
+        Integer ruled = MobRules.find(entity, Rule.GIBLET_COLOR);
+        if (ruled != null) return ruled;
         if (isRed(blood)) return meat(blood);
         int body = bodyColour(entity);
         return body != UNREADABLE ? body : blood;

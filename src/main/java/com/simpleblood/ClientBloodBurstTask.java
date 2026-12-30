@@ -1,5 +1,7 @@
 package com.simpleblood;
 
+import com.simpleblood.addon.MobRules;
+import com.simpleblood.addon.RuleSet;
 import com.simpleblood.particle.BloodParticle;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -28,6 +30,14 @@ public class ClientBloodBurstTask {
     private static final int BLAST_BURST_TICKS = 2;
 
     private float share = 1f;
+
+    private RuleSet rules;
+
+    /** Rules another mod made for this hit only, or null. */
+    public ClientBloodBurstTask ruledBy(RuleSet rules) {
+        this.rules = rules;
+        return this;
+    }
 
     public ClientBloodBurstTask scaled(float share) {
         this.share = share;
@@ -70,7 +80,9 @@ public class ClientBloodBurstTask {
         if (ticksRemaining <= 0) return false;
         BloodParticle.carryMotionOf(entity);
         try {
-            return tickSpurt();
+            boolean[] goesOn = {false};
+            MobRules.playing(entity, rules, () -> goesOn[0] = tickSpurt());
+            return goesOn[0];
         } finally {
             BloodParticle.clearCarry();
             BloodParticle.setSpeedScale(1f);
@@ -90,7 +102,7 @@ public class ClientBloodBurstTask {
 
         BloodParticle.setEntitySizeMultiplier(SimpleBlood.getParticleSizeMultiplier(entity));
         BloodParticle.setThrowOfMob(SimpleBlood.getThrowSpeedMultiplier(entity), SimpleBlood.getThrowUpMultiplier(entity));
-        BloodParticle.setCurrentKind(SimpleBlood.bloodKindOf(entity));
+        BloodParticle.setBloodOf(entity);
         BloodParticle.setStreaks(SimpleBlood.hasFleshBlood(entity));
         BloodParticle.setGlowing(SimpleBlood.bloodGlows(entity));
         BloodParticle.setPaintsSurfaces(SimpleBlood.shouldEntityTransformToStains(entity));

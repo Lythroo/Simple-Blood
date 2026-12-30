@@ -343,7 +343,7 @@ public final class OtherRagdolls {
             lookUp();
         }
         return ragdollIds != null || saroEntity != null || RagdollDeaths.available() || RealisticDeath.available() || PixelGore.available()
-                || !com.simpleblood.SimpleBloodAPI.ragdollSources().isEmpty();
+                || !com.simpleblood.addon.RagdollSources.all().isEmpty();
     }
 
     private static void lookUp() {
@@ -444,7 +444,7 @@ public final class OtherRagdolls {
         RagdollDeaths.collect(level, out);
         RealisticDeath.collect(level, out);
         PixelGore.collect(level, out);
-        var sources = com.simpleblood.SimpleBloodAPI.ragdollSources();
+        var sources = com.simpleblood.addon.RagdollSources.all();
         for (var entry : sources.entrySet()) {
             try {
                 entry.getValue().collect(level, (id, parts) -> {

@@ -84,7 +84,7 @@ public final class BulletWounds {
 
     private static void prepare(LivingEntity mob) {
         BloodParticle.setCurrentBloodColor(BloodColor.getBloodColor(mob));
-        BloodParticle.setCurrentKind(SimpleBlood.bloodKindOf(mob));
+        BloodParticle.setBloodOf(mob);
         BloodParticle.setStreaks(true);
         BloodParticle.setGlowing(SimpleBlood.bloodGlows(mob));
         boolean stains = SimpleBlood.shouldEntityTransformToStains(mob);

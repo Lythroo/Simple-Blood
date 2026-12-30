@@ -1,5 +1,6 @@
 package com.simpleblood;
 
+import com.simpleblood.api.BloodType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -79,6 +80,31 @@ public final class BloodSounds {
         return cfg == null || !cfg.audio.muted(sound.name());
     }
 
+    public static void landed(ClientLevel level, Vec3 at, boolean intoPuddle, boolean heavy, BloodKind kind, BloodType type) {
+        SoundEvent own = type == null ? null : type.landingSound();
+        if (own == null) landed(level, at, intoPuddle, heavy, kind);
+        else landedWith(level, at, own, Preview.LANDING, heavy ? 0.30f : 0.16f);
+    }
+
+    /** A drop or piece of another mod's blood type landing, as loud and as often as Simple Blood's own. */
+    private static void landedWith(ClientLevel level, Vec3 at, SoundEvent sound, Preview group, float chance) {
+        SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
+        if (cfg == null || !cfg.soundEnabled() || !cfg.audio.landingSounds || !nearEnough(level, at)) return;
+        if (!RenderThread.on()) {
+            RenderThread.run(() -> landedWith(level, at, sound, group, chance));
+            return;
+        }
+        int volume = group == Preview.PIECES ? cfg.audio.pieceVolume : cfg.audio.landingVolume;
+        if (!channel(group, volume) || RNG.nextFloat() > chance || !budget(level)) return;
+        play(level, sound, at, 0.4f, 0.9f + RNG.nextFloat() * 0.2f);
+    }
+
+    public static void pieceLanded(ClientLevel level, Vec3 at, BloodKind kind, BloodType type) {
+        SoundEvent own = type == null ? null : type.landingSound();
+        if (own == null) pieceLanded(level, at, kind);
+        else landedWith(level, at, own, Preview.PIECES, 0.3f);
+    }
+
     public static void landed(ClientLevel level, Vec3 at, boolean intoPuddle, boolean heavy, BloodKind kind) {
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
         if (cfg == null || !cfg.soundEnabled() || !cfg.audio.landingSounds || kind != BloodKind.LIQUID) return;
@@ -136,7 +162,7 @@ public final class BloodSounds {
         RandomSource rng = RNG;
         Vec3 at = entity.position().add(0, entity.getBbHeight() * 0.5, 0);
         float p = rng.nextFloat();
-        SoundEvent custom = SimpleBlood.customBloodSound(entity);
+        SoundEvent custom = SimpleBlood.customBloodSound(entity, death);
         if (custom != null) {
             if (!underwater) play(level, custom, at, volume, 0.9f + p * 0.2f);
             return;

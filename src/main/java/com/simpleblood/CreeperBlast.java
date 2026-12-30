@@ -1,5 +1,6 @@
 package com.simpleblood;
 
+import com.simpleblood.addon.HitHooks;
 import com.simpleblood.particle.BloodMistParticle;
 import com.simpleblood.particle.BloodParticle;
 import com.simpleblood.surface.BloodSurfaces;
@@ -93,15 +94,19 @@ public final class CreeperBlast {
         if (!cfg.globalEnabled() || !SimpleBlood.shouldEntityBleed(creeper)) return;
         Tally.count("creeper.blast");
         com.simpleblood.compat.PhysicsModRagdolls.entityDied(creeper);
+        HitHooks.Blow blow = HitHooks.beforeDeath(HitContext.selfBlast(creeper), null);
+        if (blow != null) blow.play(() -> bleed(level, creeper, blow.hit(), centre, radius, cfg));
+    }
+
+    private static void bleed(ClientLevel level, Creeper creeper, HitContext ctx, Vec3 centre, float radius, SimpleBloodConfig cfg) {
         BloodColor.Color colour = BloodColor.getBloodColor(creeper);
         if (cfg.deathBurstEnabled()) {
-            HitContext ctx = HitContext.selfBlast(creeper);
             float velocityAdjust = creeper.isInWater() ? 0.3f : 1.0f;
             try {
                 BloodParticle.setCurrentBloodColor(colour);
                 BloodParticle.setEntitySizeMultiplier(SimpleBlood.getParticleSizeMultiplier(creeper));
                 BloodParticle.setThrowOfMob(SimpleBlood.getThrowSpeedMultiplier(creeper), SimpleBlood.getThrowUpMultiplier(creeper));
-                BloodParticle.setCurrentKind(SimpleBlood.bloodKindOf(creeper));
+                BloodParticle.setBloodOf(creeper);
                 BloodParticle.setGlowing(SimpleBlood.bloodGlows(creeper));
                 BloodParticle.setPaintsSurfaces(SimpleBlood.shouldEntityTransformToStains(creeper));
                 BloodParticle.setShouldTransformToFog(SimpleBlood.createsFogUnderwater(creeper));

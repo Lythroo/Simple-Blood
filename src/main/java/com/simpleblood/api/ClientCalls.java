@@ -2,6 +2,7 @@ package com.simpleblood.api;
 
 import com.simpleblood.Guard;
 import com.simpleblood.RenderThread;
+import com.simpleblood.SimpleBloodClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.Level;
@@ -20,6 +21,13 @@ final class ClientCalls {
         RenderThread.run(() -> Guard.run(Guard.Part.API, name, () -> {
             if (isCurrent(client)) work.accept(client);
         }));
+    }
+
+    /** Like {@link #run}, for making blood: not while the player has Simple Blood switched off. */
+    static void play(Level level, String name, Consumer<ClientLevel> effect) {
+        run(level, name, client -> {
+            if (SimpleBloodClient.getConfig().globalEnabled()) effect.accept(client);
+        });
     }
 
     static int count(Level level, String name, ToIntFunction<ClientLevel> work) {

@@ -16,7 +16,7 @@ public final class WeaponKinds {
     public record Kind(HitContext.Weapon weapon, How how) {}
 
     public enum How {
-        EPIC_FIGHT("simpleblood.weapon_how.epic_fight"), TAG("simpleblood.weapon_how.item_tag"), TYPE("simpleblood.weapon_how.item_type"), ATTACK("simpleblood.weapon_how.attack_style"), NAME("simpleblood.weapon_how.its_name"), NONE("simpleblood.weapon_how.no_match");
+        ADDON("simpleblood.weapon_how.addon"), EPIC_FIGHT("simpleblood.weapon_how.epic_fight"), TAG("simpleblood.weapon_how.item_tag"), TYPE("simpleblood.weapon_how.item_type"), ATTACK("simpleblood.weapon_how.attack_style"), NAME("simpleblood.weapon_how.its_name"), NONE("simpleblood.weapon_how.no_match");
 
         public final String label;
 
@@ -47,6 +47,8 @@ public final class WeaponKinds {
     }
 
     private static Kind find(Item item) {
+        com.simpleblood.api.Wound told = com.simpleblood.addon.ItemRules.wound(BuiltInRegistries.ITEM.getKey(item).toString());
+        if (told != null) return new Kind(com.simpleblood.addon.Wounds.weapon(told), How.ADDON);
         ItemStack stack;
         try {
             stack = new ItemStack(item);

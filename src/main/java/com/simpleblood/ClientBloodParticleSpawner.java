@@ -93,11 +93,12 @@ public class ClientBloodParticleSpawner {
             }
             case WOOD -> {
                 if (rng.nextFloat() < kinds.resinShare / 100.0f) {
-                    BloodParticle.setCurrentKind(BloodKind.LIQUID);
+                    com.simpleblood.api.BloodType own = BloodParticle.currentType();
+                    BloodParticle.setCurrentBlood(BloodKind.LIQUID, own);
                     try {
                         create(type, x, y, z, vx, vy, vz);
                     } finally {
-                        BloodParticle.setCurrentKind(kind);
+                        BloodParticle.setCurrentBlood(kind, own);
                     }
                     return;
                 }
@@ -160,7 +161,7 @@ public class ClientBloodParticleSpawner {
 
         BloodParticle.setEntitySizeMultiplier(SimpleBlood.getParticleSizeMultiplier(entity));
         BloodParticle.setThrowOfMob(SimpleBlood.getThrowSpeedMultiplier(entity), SimpleBlood.getThrowUpMultiplier(entity));
-        BloodParticle.setCurrentKind(SimpleBlood.bloodKindOf(entity));
+        BloodParticle.setBloodOf(entity);
         BloodParticle.setStreaks(SimpleBlood.hasFleshBlood(entity));
         BloodParticle.setGlowing(SimpleBlood.bloodGlows(entity));
         BloodParticle.setPaintsSurfaces(SimpleBlood.shouldEntityTransformToStains(entity));
@@ -264,7 +265,7 @@ public class ClientBloodParticleSpawner {
         BloodParticle.setCurrentBloodColor(bloodColor);
 
         BloodParticle.setEntitySizeMultiplier(SimpleBlood.getParticleSizeMultiplier(entity));
-        BloodParticle.setCurrentKind(SimpleBlood.bloodKindOf(entity));
+        BloodParticle.setBloodOf(entity);
         BloodParticle.setStreaks(SimpleBlood.hasFleshBlood(entity));
         BloodParticle.setGlowing(SimpleBlood.bloodGlows(entity));
         BloodParticle.setPaintsSurfaces(SimpleBlood.shouldEntityTransformToStains(entity));

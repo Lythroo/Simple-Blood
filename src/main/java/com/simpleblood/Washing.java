@@ -1,5 +1,7 @@
 package com.simpleblood;
 
+import com.simpleblood.api.event.BloodEvents;
+import com.simpleblood.api.event.WashEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -71,8 +73,9 @@ public final class Washing {
     }
 
     public static void wash(ClientLevel level, Vec3 at, double radius, int ticks, int mobTicks) {
-        com.simpleblood.surface.BloodSurfaces.washAround(level, at, radius, ticks);
-        com.simpleblood.mob.MobBlood.washAround(level, at, radius, mobTicks);
+        boolean blocks = com.simpleblood.surface.BloodSurfaces.washAround(level, at, radius, ticks);
+        boolean bodies = com.simpleblood.mob.MobBlood.washAround(level, at, radius, mobTicks);
         com.simpleblood.surface.Footprints.washAround(level, at, radius);
+        if (blocks || bodies) BloodEvents.WASHED.post(new WashEvent(level, at, radius));
     }
 }

@@ -5,6 +5,7 @@ import com.simpleblood.SimpleBloodClient;
 import com.simpleblood.BloodParticles;
 import com.simpleblood.Guard;
 import com.simpleblood.RenderThread;
+import com.simpleblood.api.BloodType;
 import com.simpleblood.surface.BloodSurfaces;
 import net.minecraft.world.phys.Vec3;
 //? if >1.21.1 {
@@ -55,8 +56,25 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
         return spawnGlows.get();
     }
 
+    /** One of the built-in kinds, without a type of its own. */
     public static void setCurrentKind(com.simpleblood.BloodKind kind) {
+        setCurrentBlood(kind, null);
+    }
+
+    public static void setCurrentBlood(com.simpleblood.BloodKind kind, BloodType type) {
         currentKind.set(kind);
+        spawnType.set(type);
+    }
+
+    /** What this mob bleeds: its kind, and its type if another mod gave it one. */
+    public static void setBloodOf(net.minecraft.world.entity.LivingEntity entity) {
+        setCurrentBlood(com.simpleblood.SimpleBlood.bloodKindOf(entity), com.simpleblood.addon.MobRules.typeOf(entity));
+    }
+
+    private static final ThreadLocal<BloodType> spawnType = new ThreadLocal<>();
+
+    public static BloodType currentType() {
+        return spawnType.get();
     }
 
     public static com.simpleblood.BloodKind currentBloodKind() {
@@ -103,6 +121,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
         shouldDespawnInWater.remove();
         entitySizeMultiplier.remove();
         currentKind.remove();
+        spawnType.remove();
         spawnGlows.remove();
         spawnPaintsSurfaces.remove();
         spawnExact.remove();
@@ -338,7 +357,8 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
         shouldDespawnInWater.set(false);
         entitySizeMultiplier.set(1.0f);
         com.simpleblood.BloodKind prevKind = currentKind.get();
-        currentKind.set(com.simpleblood.BloodKind.LIQUID);
+        BloodType prevType = spawnType.get();
+        setCurrentBlood(com.simpleblood.BloodKind.LIQUID, BloodSurfaces.paintingType());
         boolean prevGlow = spawnGlows.get();
         spawnGlows.set((colour & BloodColor.GLOW_BIT) != 0);
         boolean prevPaint = spawnPaintsSurfaces.get();
@@ -353,7 +373,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
             runoffDepth.set(depth);
             spawnCarried.set(0);
             spawnFloorY.set(Double.NaN);
-            currentKind.set(prevKind);
+            setCurrentBlood(prevKind, prevType);
             spawnGlows.set(prevGlow);
             spawnPaintsSurfaces.set(prevPaint);
             currentBloodColor.set(prev);
@@ -383,6 +403,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
     protected float landingScale = 1f;
     private boolean stainBySize;
     protected final com.simpleblood.BloodKind kind;
+    private final BloodType type;
     protected final boolean glows;
     private final int chainDepth;
     private final int clearsAtBirth = com.simpleblood.surface.BloodSurfaces.clears();
@@ -449,6 +470,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
 
         this.shouldMeltInWater = shouldDespawnInWater.get();
         this.kind = currentKind.get();
+        this.type = spawnType.get();
         this.glows = spawnGlows.get();
         this.mayPaint = spawnPaintsSurfaces.get();
         this.vanishes = spawnVanishes.get();
@@ -1055,10 +1077,10 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
         BloodSurfaces.Hit landed = hit;
         if (!RenderThread.on()) {
             com.simpleblood.Tally.count("drop.later");
-            BloodSurfaces.depositLater(level, landed, colour, pixels, travel, powder, lifeShare, result -> landedSound(landed, result));
+            BloodSurfaces.depositLater(type, level, landed, colour, pixels, travel, powder, lifeShare, result -> landedSound(landed, result));
             return true;
         }
-        int result = BloodSurfaces.depositAged(level, hit, colour, pixels, travel, powder, lifeShare);
+        int result = BloodSurfaces.depositOf(type, level, hit, colour, pixels, travel, powder, lifeShare);
         landedSound(hit, result);
         return result != BloodSurfaces.NOTHING;
     }
@@ -1066,7 +1088,7 @@ public class BloodParticle extends SingleQuadParticle implements com.simpleblood
     private void landedSound(BloodSurfaces.Hit hit, int result) {
         if (result == BloodSurfaces.NOTHING) return;
         boolean intoPuddle = result == BloodSurfaces.INTO_PUDDLE;
-        if (chainDepth == 0) com.simpleblood.BloodSounds.landed(level, hit.point(), intoPuddle, splash, kind);
+        if (chainDepth == 0) com.simpleblood.BloodSounds.landed(level, hit.point(), intoPuddle, splash, kind, type);
         else com.simpleblood.BloodSounds.drip(level, hit.point(), intoPuddle);
     }
 
