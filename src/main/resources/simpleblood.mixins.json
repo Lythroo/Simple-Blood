@@ -15,6 +15,9 @@
     "BiomeColorsMixin",
     "GuiRenderStateAccessor",
     "ScreenInvoker",
+    "HeldFirstPersonMixin",
+    "HeldThirdPersonMixin",
+    "ArmBloodMixin",
     "PhysicsModMeshMixin"${extraMixins}
   ],
   "injectors": {

@@ -51,6 +51,13 @@ public final class HitContext {
         lastChargeMs = System.currentTimeMillis();
     }
 
+    private static final long OWN_BLOW_MS = 1000;
+
+    /** Whether the player themselves struck this entity in melee just now. */
+    public static boolean ownBlow(int entityId) {
+        return lastChargeTarget == entityId && System.currentTimeMillis() - lastChargeMs <= OWN_BLOW_MS;
+    }
+
     private HitContext(LivingEntity entity, float damage, float severity, Vec3 direction, Vec3 sourcePos,
                        boolean crit, Weapon weapon, String item, boolean overkill, float charge, Vec3 wound, boolean smash,
                        float blast) {

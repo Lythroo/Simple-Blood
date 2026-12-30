@@ -29,6 +29,7 @@ public class SimpleBloodConfig {
     public GoreSettings gore = new GoreSettings();
     public CombatSettings combat = new CombatSettings();
     public MobCoatSettings mobCoat = new MobCoatSettings();
+    public HeldSettings held = new HeldSettings();
     public DirectionalSettings directional = new DirectionalSettings();
     public VanillaEntities vanillaEntities = new VanillaEntities();
     public ModdedEntities moddedEntities = new ModdedEntities();
@@ -145,6 +146,7 @@ public class SimpleBloodConfig {
         if (gore == null) gore = new GoreSettings();
         if (combat == null) combat = new CombatSettings();
         if (mobCoat == null) mobCoat = new MobCoatSettings();
+        if (held == null) held = new HeldSettings();
         if (directional == null) directional = new DirectionalSettings();
         if (vanillaEntities == null) vanillaEntities = new VanillaEntities();
         if (moddedEntities == null) moddedEntities = new ModdedEntities();
@@ -487,6 +489,12 @@ public class SimpleBloodConfig {
         public int lifetimeSeconds = 45;
         public boolean runs = true;
         public boolean drips = true;
+    }
+
+    public static class HeldSettings {
+        public boolean enabled = false;
+        public int amount = 100;
+        public int lifetimeSeconds = 60;
     }
 
     public static class GoreSettings {

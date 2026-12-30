@@ -238,6 +238,7 @@ public class ClientBloodParticleSpawner {
         Giblets.death(world, entity, ctx);
         if (Capture.active()) return;
         com.simpleblood.mob.MobBlood.death(entity, ctx);
+        com.simpleblood.held.HeldBlood.hit(entity, ctx);
         com.simpleblood.mob.MobBlood.corpse(entity);
     }
 

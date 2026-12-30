@@ -268,6 +268,7 @@ public final class Presets {
         c.physicsMod = d.physicsMod;
         c.gore = d.gore;
         c.mobCoat = d.mobCoat;
+        c.held = d.held;
         c.directional = d.directional;
         c.combat = d.combat;
     }
@@ -284,6 +285,7 @@ public final class Presets {
         into.underwater.shaderCloudOpacity = from.underwater.shaderCloudOpacity;
         into.gore.giblets = from.gore.giblets;
         into.mobCoat.enabled = from.mobCoat.enabled;
+        into.held.enabled = from.held.enabled;
         SimpleBloodConfig.DirectionalSettings fd = from.directional, id = into.directional;
         id.enabled = fd.enabled;
         id.swordWound = fd.swordWound;

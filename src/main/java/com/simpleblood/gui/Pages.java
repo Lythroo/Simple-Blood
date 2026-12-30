@@ -729,6 +729,13 @@ public final class Pages {
     private static void weapons(Builder b) {
         SimpleBloodConfig c = b.cfg, d = b.defaults;
         SimpleBloodConfig.CombatSettings w = c.combat, dw = d.combat;
+        b.heading(Lang.t("simpleblood.gui.weapons.your_weapon"));
+        b.bool(Lang.t("simpleblood.gui.weapons.blood_on_weapon"), Lang.t("simpleblood.gui.weapons.hits_leave_blood_on_weapon"),
+                () -> c.held.enabled, v -> c.held.enabled = v, d.held.enabled);
+        b.slider(Lang.t("simpleblood.gui.bodies.amount"), Lang.t("simpleblood.gui.weapons.how_much_stays_on_weapon"), 0, 300, 10, "%",
+                () -> c.held.amount, v -> c.held.amount = v, d.held.amount);
+        b.slider(Lang.t("simpleblood.gui.bodies.lasts"), Lang.t("simpleblood.gui.bodies.seconds_until_it_dries"), 5, 300, 5, Lang.t("simpleblood.unit.seconds"),
+                () -> c.held.lifetimeSeconds, v -> c.held.lifetimeSeconds = v, d.held.lifetimeSeconds);
         b.heading(Lang.t("simpleblood.gui.weapons.hard_armor"));
         b.preview(PreviewScene.Kind.ARMOR, mobColour(c));
         b.note(Lang.t("simpleblood.gui.weapons.metal_and_diamond_count_as"));

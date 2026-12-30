@@ -65,7 +65,7 @@ processResources {
     def minecraftRange = "[${mcVersion}]" // Maven exact range → correct Modrinth detection
     inputs.property 'version', project.version
     inputs.property 'mixinCompat', project.property('mixin_compat')
-    def extraMixins = ', "ModelPartCatchMixin"'
+    def extraMixins = ', "ModelPartCatchMixin", "HeldLegacyMixin"'
     inputs.property 'extraMixins', extraMixins // a mixin added here must rebuild the list
     inputs.property 'minecraftRange', minecraftRange
     filesMatching(['META-INF/mods.toml', 'simpleblood.mixins.json']) {
