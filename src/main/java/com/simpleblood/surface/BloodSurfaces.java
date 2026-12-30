@@ -3026,7 +3026,7 @@ public final class BloodSurfaces {
         ageAround(at, radius, ticks, true);
     }
 
-    public static void dryAroundForTests(Vec3 at, double radius, int ticks) {
+    public static void dryAround(Vec3 at, double radius, int ticks) {
         ageAround(at, radius, ticks, false);
     }
 
@@ -3190,21 +3190,30 @@ public final class BloodSurfaces {
     }
 
     public static int clearAround(Vec3 at, double radius) {
-        double r2 = radius * radius;
-        List<CanvasTile> gone = new ArrayList<>();
-        for (CanvasTile tile : TILES.values()) {
-            if (Vec3.atCenterOf(tile.pos).distanceToSqr(at) <= r2) gone.add(tile);
-        }
-        for (CanvasTile tile : gone) remove(tile);
-        return gone.size();
+        return removeAll(tilesAround(at, radius));
     }
 
     public static int clearBlock(BlockPos pos) {
+        return removeAll(tilesOn(pos));
+    }
+
+    private static int removeAll(List<CanvasTile> tiles) {
+        for (CanvasTile tile : tiles) remove(tile);
+        return tiles.size();
+    }
+
+    static List<CanvasTile> tilesOn(BlockPos pos) {
         List<CanvasTile> on = BY_POS.get(pos.asLong());
-        if (on == null || on.isEmpty()) return 0;
-        List<CanvasTile> gone = new ArrayList<>(on);
-        for (CanvasTile tile : gone) remove(tile);
-        return gone.size();
+        return on == null ? List.of() : new ArrayList<>(on);
+    }
+
+    static List<CanvasTile> tilesAround(Vec3 at, double radius) {
+        double r2 = radius * radius;
+        List<CanvasTile> near = new ArrayList<>();
+        for (CanvasTile tile : TILES.values()) {
+            if (Vec3.atCenterOf(tile.pos).distanceToSqr(at) <= r2) near.add(tile);
+        }
+        return near;
     }
 
     public static void unloadAll() {

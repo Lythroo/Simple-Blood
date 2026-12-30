@@ -26,6 +26,7 @@ For each mob, Simple Blood uses the first one that applies:
 4. Plain red liquid blood.
 
 The player's general settings (amount, size, puddles, sounds) still apply on top of all of these.
+If the player switches blood off for a mob, it stays off, whatever is registered for it (1.5.0).
 
 ## Does my mod need Simple Blood?
 

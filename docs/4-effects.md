@@ -90,12 +90,56 @@ the vanilla way (`level.explode(...)` on the server) are seen automatically. Cal
 client, before or in the same tick as the damage. Does nothing on a server level or when
 blood is switched off.
 
-## Cleaning up
+## Cleaning up (1.5.0)
+
+`com.simpleblood.api.BloodCleaning` takes blood away. `clear` removes it at once, `wash` and
+`dry` make it fade faster.
 
 ```java
-SimpleBloodAPI.surfaceBloodCount();   // how many block faces have blood on them right now
-SimpleBloodAPI.clearSurfaceBlood();   // wipe all of it, like /simpleblood clear
+BloodCleaning.clear(level, pos);               // one block
+BloodCleaning.clear(level, centre, 3.0);       // every block within 3 blocks
+BloodCleaning.clear(entity);                   // off a mob's or player's body
+BloodCleaning.clearBodies(level, centre, 3.0); // off every body within 3 blocks
+
+BloodCleaning.wash(level, centre, 1.5);        // like a splash potion: blocks, bodies, wet feet
+BloodCleaning.wash(level, centre, 1.5, 5);     // weaker; call it again for a slow scrub
+BloodCleaning.dry(level, centre, 3.0, 30);     // as if 30 seconds had passed
 ```
+
+The `clear` methods return how much they removed. A mop:
+
+```java
+@Override
+public InteractionResult useOn(UseOnContext context) {
+    if (context.getLevel().isClientSide()) MyBlood.mop(context.getLevel(), context.getClickLocation());
+    return InteractionResult.SUCCESS;
+}
+```
+
+```java
+// in MyBlood, your class for Simple Blood calls
+public static void mop(Level level, Vec3 at) {
+    BloodCleaning.wash(level, at, 1.5);
+}
+```
+
+Every player has their own blood, so this cleans it for the player using the mop. To clean it for
+others too, send them a packet from your mod and make the same call when it arrives.
+
+To wipe the whole world, saved blood included, use `SimpleBloodAPI.clearSurfaceBlood()`.
+
+## Looking blood up (1.5.0)
+
+```java
+BloodLookup.isBloody(level, pos);       // blood on this block?
+BloodLookup.isBloody(entity);           // blood on this body?
+BloodLookup.stains(level, pos);         // each bloody face of the block
+BloodLookup.stains(level, centre, 5.0); // all blood within 5 blocks
+```
+
+A `BloodStain` has the block (`pos`), the side (`face`), the covered `area` (1 is a full face), the
+average `color`, the `freshness` (1 just landed, 0 about to vanish) and whether it is still `wet`.
+Ask on the render thread, for example from a client tick. Elsewhere the answer is "no blood".
 
 ## Next
 

@@ -70,7 +70,7 @@ public final class Washing {
         return BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().contains("potion");
     }
 
-    private static void wash(ClientLevel level, Vec3 at, double radius, int ticks, int mobTicks) {
+    public static void wash(ClientLevel level, Vec3 at, double radius, int ticks, int mobTicks) {
         com.simpleblood.surface.BloodSurfaces.washAround(level, at, radius, ticks);
         com.simpleblood.mob.MobBlood.washAround(level, at, radius, mobTicks);
         com.simpleblood.surface.Footprints.washAround(level, at, radius);

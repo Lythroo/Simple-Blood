@@ -40,8 +40,18 @@ public final class SimpleBlood {
         return cfg == null ? null : cfg.moddedEntities.effective(id.toString());
     }
 
+    /** Blood off for this mob on the player's Mobs page: what other mods register can't switch it back on. */
+    private static boolean switchedOffByPlayer(Identifier id) {
+        SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
+        if (cfg == null) return false;
+        return id.getNamespace().equals("minecraft")
+                ? cfg.vanillaEntities.switchedOff(id.getPath())
+                : cfg.moddedEntities.switchedOff(id.toString());
+    }
+
     public static boolean shouldEntityBleed(LivingEntity entity) {
         Identifier id = idOf(entity);
+        if (switchedOffByPlayer(id)) return false;
 
         SimpleBloodAPI.BloodSettings api = apiSettings(id);
         if (api != null && api.getCanBleed() != null) {

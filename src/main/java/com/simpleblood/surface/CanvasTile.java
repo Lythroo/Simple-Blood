@@ -282,6 +282,24 @@ public final class CanvasTile {
         return new long[] {ticks, share};
     }
 
+    int averageColour() {
+        long r = 0, g = 0, b = 0;
+        for (int i = 0; i < tone.length; i++) {
+            if (tone[i] == EMPTY) continue;
+            r += (rgb[i] >> 16) & 0xFF;
+            g += (rgb[i] >> 8) & 0xFF;
+            b += rgb[i] & 0xFF;
+        }
+        int n = Math.max(1, count);
+        return (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
+    }
+
+    float freshness(int now) {
+        if (count == 0) return 0;
+        float left = 1f - ageSums(now)[1] / 1000f / count;
+        return Math.max(0f, Math.min(1f, left));
+    }
+
     public int pixelsWide() { return pw; }
 
     public int pixelsHigh() { return ph; }

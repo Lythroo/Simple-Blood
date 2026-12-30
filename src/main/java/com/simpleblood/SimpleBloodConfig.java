@@ -700,6 +700,13 @@ public class SimpleBloodConfig {
             return entities.get(entityType);
         }
 
+        /** Mobs without blood by default, so "off" says nothing about what the player wants. */
+        private static final java.util.Set<String> OFF_BY_DEFAULT = java.util.Set.of("armor_stand", "mannequin");
+
+        public boolean switchedOff(String entityType) {
+            return !OFF_BY_DEFAULT.contains(entityType) && !doesEntityBleed(entityType);
+        }
+
         public boolean doesEntityBleed(String entityType) {
             EntitySettings settings = entities.get(entityType);
             return settings == null || settings.enabled;
@@ -767,6 +774,11 @@ public class SimpleBloodConfig {
                 net.minecraft.resources.Identifier parsed = net.minecraft.resources.Identifier.tryParse(id);
                 return parsed == null ? null : com.simpleblood.MobTable.guess(parsed);
             });
+        }
+
+        public boolean switchedOff(String entityId) {
+            ModdedEntitySettings set = customEntities.get(entityId);
+            return set != null && !set.enabled;
         }
 
         public boolean isGuess(String entityId) {

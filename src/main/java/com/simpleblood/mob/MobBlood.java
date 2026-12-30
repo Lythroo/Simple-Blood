@@ -1110,6 +1110,11 @@ public final class MobBlood {
         clearCoats();
     }
 
+    public static boolean hasCoat(int entityId) {
+        MobCoat coat = COATS.get(entityId);
+        return coat != null && !coat.isEmpty();
+    }
+
     public static boolean clearCoatOf(int entityId) {
         MobCoat coat = COATS.remove(entityId);
         if (coat == null) return false;
