@@ -313,6 +313,7 @@ public class LivingEntityMixin implements BloodEntityAccess {
             SimpleBloodClient.addBurstTask(new ClientBloodBurstTask(clientWorld, entity, ctx).scaled(through));
             if (!died && through >= 1f) com.simpleblood.Giblets.hit(clientWorld, entity, ctx);
             if (!playerDied) com.simpleblood.mob.MobBlood.hit(entity, ctx);
+            com.simpleblood.Guard.run(com.simpleblood.Guard.Part.OVERLAY, "blood hitting your screen", () -> com.simpleblood.screen.ScreenBlood.hit(entity, ctx));
             if (playerDied && cfg.deathBurstEnabled()) {
                 ClientBloodParticleSpawner.spawnBloodOnDeath(clientWorld, entity, ctx);
             }

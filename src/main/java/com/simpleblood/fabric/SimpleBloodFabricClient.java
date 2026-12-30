@@ -41,6 +41,7 @@ public class SimpleBloodFabricClient implements ClientModInitializer {
 
         FabricSurfaceHook.register();
         FabricPreviewHook.register();
+        FabricScreenBloodHook.register();
         FabricConfigAccessHook.register();
 
         SimpleBlood.LOGGER.info("Simple Blood (Fabric) ready.");

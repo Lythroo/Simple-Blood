@@ -33,6 +33,7 @@ public final class Guard {
         SURFACES("blood on blocks", true),
         MOBS("blood on mobs and ragdolls", true),
         SCREEN("the settings screen", true),
+        OVERLAY("blood on your screen", true),
         API("the developer API", false),
         OTHER("Simple Blood", false);
 

@@ -68,6 +68,7 @@ public final class SimpleBloodClient {
             WeaponKinds.forget();
             activeBursts.clear();
             PendingHits.clear();
+            com.simpleblood.screen.ScreenBlood.clear();
             if (client.level != null) Guard.reset();
             if (client.level != null && config != null) Guard.run(Guard.Part.OTHER, "matching the mob table to this game", () -> MobTable.sync(config));
         }
@@ -80,6 +81,7 @@ public final class SimpleBloodClient {
             return;
         }
         Guard.run(Guard.Part.PARTICLES, "counting blood particles", com.simpleblood.particle.ParticleCensus::tick);
+        Guard.run(Guard.Part.OVERLAY, "blood on your screen drying", () -> com.simpleblood.screen.ScreenBlood.tick(client));
         Guard.run(Guard.Part.SURFACES, "footprints", () -> com.simpleblood.surface.Footprints.tick(client));
         Guard.run(Guard.Part.HITS, "an exploded creeper's blood", () -> CreeperBlast.tick(client.level));
         Guard.run(Guard.Part.HITS, "finding PixelGore corpses", () -> com.simpleblood.compat.PixelGore.tick(client.level));

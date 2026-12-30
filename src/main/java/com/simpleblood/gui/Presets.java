@@ -284,6 +284,7 @@ public final class Presets {
         into.underwater.shaderCloudOpacity = from.underwater.shaderCloudOpacity;
         into.gore.giblets = from.gore.giblets;
         into.mobCoat.enabled = from.mobCoat.enabled;
+        into.mobCoat.players = from.mobCoat.players;
         SimpleBloodConfig.DirectionalSettings fd = from.directional, id = into.directional;
         id.enabled = fd.enabled;
         id.swordWound = fd.swordWound;

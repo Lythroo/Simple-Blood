@@ -332,6 +332,7 @@ public final class Pages {
         pages.add(new Page(Lang.t("simpleblood.gui.all.creatures"), Lang.t("simpleblood.gui.all.modded_mobs"), Lang.t("simpleblood.gui.all.mobs_from_other_mods"), false, false, Pages::modded));
         pages.add(new Page(Lang.t("simpleblood.gui.all.creatures"), Lang.t("simpleblood.gui.all.materials"), Lang.t("simpleblood.gui.all.bone_metal_wood_embers_sparks"), true, true, Pages::kinds));
         pages.add(new Page(Lang.t("simpleblood.gui.all.effects"), Lang.t("simpleblood.gui.all.water"), Lang.t("simpleblood.gui.all.clouds_under_water"), true, true, Pages::water));
+        pages.add(new Page(Lang.t("simpleblood.gui.all.effects"), Lang.t("simpleblood.gui.all.screen"), Lang.t("simpleblood.gui.all.splatter_on_your_own_view"), true, true, Pages::screenBlood));
         pages.add(new Page(Lang.t("simpleblood.gui.all.effects"), Lang.t("simpleblood.gui.all.sound"), Lang.t("simpleblood.gui.all.splats_drips_squelches"), true, true, Pages::sound));
         pages.add(new Page(Lang.t("simpleblood.gui.all.effects"), Lang.t("simpleblood.gui.all.shaders"), Lang.t("simpleblood.gui.all.for_iris_shader_packs"), true, true, Pages::shaders));
         pages.add(new Page(Lang.t("simpleblood.gui.all.advanced"), Lang.t("simpleblood.gui.all.performance"), Lang.t("simpleblood.gui.all.limits_for_slower_machines"), true, true, Pages::performance));
@@ -717,6 +718,10 @@ public final class Pages {
         b.preview(PreviewScene.Kind.COAT, mobColour(c));
         b.bool(Lang.t("simpleblood.gui.bodies.blood_on_mobs"), Lang.t("simpleblood.gui.bodies.hits_leave_blood_on_bodies"),
                 () -> c.mobCoat.enabled, v -> c.mobCoat.enabled = v, d.mobCoat.enabled);
+        b.preview(null, null);
+        b.bool(Lang.t("simpleblood.gui.bodies.players_too"), Lang.t("simpleblood.gui.bodies.off_keeps_every_player_clean"),
+                () -> c.mobCoat.players, v -> { c.mobCoat.players = v; if (!v) com.simpleblood.mob.MobBlood.clearPlayerCoats(); }, d.mobCoat.players);
+        b.preview(PreviewScene.Kind.COAT, mobColour(c));
         b.slider(Lang.t("simpleblood.gui.bodies.amount"), Lang.t("simpleblood.gui.bodies.how_much_stays_on_the"), 0, 300, 10, "%", () -> c.mobCoat.amount, v -> c.mobCoat.amount = v, d.mobCoat.amount);
         b.preview(PreviewScene.Kind.COAT_DRYING, mobColour(c));
         b.slider(Lang.t("simpleblood.gui.bodies.lasts"), Lang.t("simpleblood.gui.bodies.seconds_until_it_dries"), 5, 300, 5, Lang.t("simpleblood.unit.seconds"),
@@ -857,6 +862,20 @@ public final class Pages {
         b.slider(Lang.t("simpleblood.gui.water.cloud_size"), Lang.t("simpleblood.gui.water.how_big_the_clouds_get"), 30, 300, 10, "%", () -> c.underwater.fogSize, v -> c.underwater.fogSize = v, d.underwater.fogSize);
         b.slider(Lang.t("simpleblood.gui.water.cloud_lifetime"), Lang.t("simpleblood.gui.water.how_long_they_hang_around"), 30, 200, 10, "%", () -> c.underwater.fogLifetime, v -> c.underwater.fogLifetime = v, d.underwater.fogLifetime);
         b.slider(Lang.t("simpleblood.gui.water.cloud_opacity"), Lang.t("simpleblood.gui.water.how_thick_they_look"), 30, 200, 10, "%", () -> c.underwater.fogOpacity, v -> c.underwater.fogOpacity = v, d.underwater.fogOpacity);
+    }
+
+    private static void screenBlood(Builder b) {
+        SimpleBloodConfig c = b.cfg, d = b.defaults;
+        b.bool(Lang.t("simpleblood.gui.screen_blood.blood_on_screen"), Lang.t("simpleblood.gui.screen_blood.getting_hurt_splatters_your_view"),
+                () -> c.screenBlood.enabled, v -> c.screenBlood.enabled = v, d.screenBlood.enabled);
+        b.bool(Lang.t("simpleblood.gui.screen_blood.close_hits"), Lang.t("simpleblood.gui.screen_blood.mobs_hit_right_in_front"),
+                () -> c.screenBlood.closeHits, v -> c.screenBlood.closeHits = v, d.screenBlood.closeHits);
+        b.slider(Lang.t("simpleblood.gui.screen_blood.amount"), Lang.t("simpleblood.gui.screen_blood.how_many_splats_a_hit"), 20, 300, 10, "%",
+                () -> c.screenBlood.amount, v -> c.screenBlood.amount = v, d.screenBlood.amount);
+        b.slider(Lang.t("simpleblood.gui.screen_blood.opacity"), Lang.t("simpleblood.gui.screen_blood.how_see_through_the_splats"), 10, 100, 5, "%",
+                () -> c.screenBlood.opacity, v -> c.screenBlood.opacity = v, d.screenBlood.opacity);
+        b.slider(Lang.t("simpleblood.gui.screen_blood.lasts"), Lang.t("simpleblood.gui.screen_blood.seconds_until_it_is_gone"), 1, 30, 1, Lang.t("simpleblood.unit.seconds"),
+                () -> c.screenBlood.lifetimeSeconds, v -> c.screenBlood.lifetimeSeconds = v, d.screenBlood.lifetimeSeconds);
     }
 
     private static void sound(Builder b) {

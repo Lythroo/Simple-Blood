@@ -26,6 +26,7 @@ public class SimpleBloodNeoForge {
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForgeSurfaceHook.register();
         NeoForgePreviewHook.register(modBus);
+        NeoForgeScreenBloodHook.register(modBus);
         NeoForgeConfigAccessHook.register();
 
         container.registerExtensionPoint(
@@ -82,6 +83,7 @@ public class SimpleBloodNeoForge {
         MinecraftForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForgeSurfaceHook.register();
         NeoForgePreviewHook.register(modBus);
+        NeoForgeScreenBloodHook.register(modBus);
         NeoForgeConfigAccessHook.register();
 
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
