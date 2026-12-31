@@ -717,6 +717,10 @@ public final class Pages {
         b.preview(PreviewScene.Kind.COAT, mobColour(c));
         b.bool(Lang.t("simpleblood.gui.bodies.blood_on_mobs"), Lang.t("simpleblood.gui.bodies.hits_leave_blood_on_bodies"),
                 () -> c.mobCoat.enabled, v -> c.mobCoat.enabled = v, d.mobCoat.enabled);
+        b.preview(null, null);
+        b.bool(Lang.t("simpleblood.gui.bodies.players_too"), Lang.t("simpleblood.gui.bodies.off_keeps_every_player_clean"),
+                () -> c.mobCoat.players, v -> { c.mobCoat.players = v; if (!v) com.simpleblood.mob.MobBlood.clearPlayerCoats(); }, d.mobCoat.players);
+        b.preview(PreviewScene.Kind.COAT, mobColour(c));
         b.slider(Lang.t("simpleblood.gui.bodies.amount"), Lang.t("simpleblood.gui.bodies.how_much_stays_on_the"), 0, 300, 10, "%", () -> c.mobCoat.amount, v -> c.mobCoat.amount = v, d.mobCoat.amount);
         b.preview(PreviewScene.Kind.COAT_DRYING, mobColour(c));
         b.slider(Lang.t("simpleblood.gui.bodies.lasts"), Lang.t("simpleblood.gui.bodies.seconds_until_it_dries"), 5, 300, 5, Lang.t("simpleblood.unit.seconds"),

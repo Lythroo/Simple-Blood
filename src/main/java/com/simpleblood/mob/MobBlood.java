@@ -149,7 +149,7 @@ public final class MobBlood {
         splat(entity, ctx, true);
         MobCoat coat = COATS.get(entity.getId());
         if (coat == null && catchesDrops() && com.simpleblood.compat.PhysicsModRagdolls.anyRagdollMod()
-                && com.simpleblood.SimpleBloodAPI.takesBloodOnBody(entity) && COATS.size() < MAX_COATS) {
+                && takesBlood(entity) && COATS.size() < MAX_COATS) {
             coat = new MobCoat(entity.getId(), colourOf(entity));
             coat.model(entity);
             coat.lastPos = entity.position();
@@ -183,7 +183,7 @@ public final class MobBlood {
 
     private static void splat(LivingEntity e, HitContext ctx, boolean death) {
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
-        if (cfg == null || !cfg.mobCoat.enabled || !com.simpleblood.SimpleBloodAPI.takesBloodOnBody(e)) return;
+        if (cfg == null || !cfg.mobCoat.enabled || !takesBlood(e)) return;
         if (SimpleBlood.bloodKindOf(e) != BloodKind.LIQUID || !SimpleBlood.shouldEntityTransformToStains(e)) return;
         MobCoat coat = COATS.get(e.getId());
         if (coat == null) {
@@ -590,7 +590,7 @@ public final class MobBlood {
     }
 
     public static void steppedIn(LivingEntity e, Vec3 foot, int colour, int units) {
-        if (units <= 0 || !catchesDrops() || !com.simpleblood.SimpleBloodAPI.takesBloodOnBody(e)) return;
+        if (units <= 0 || !catchesDrops() || !takesBlood(e)) return;
         com.simpleblood.Tally.count("feet.stained");
         Vec3 centre = e.position();
         Vec3 out = new Vec3(foot.x - centre.x, 0, foot.z - centre.z);
@@ -607,7 +607,7 @@ public final class MobBlood {
     }
 
     public static void landedCarried(LivingEntity e, Vec3 at, Vec3 dir, int colour, int carried) {
-        if (carried == 0 || !catchesDrops() || !com.simpleblood.SimpleBloodAPI.takesBloodOnBody(e)) return;
+        if (carried == 0 || !catchesDrops() || !takesBlood(e)) return;
         com.simpleblood.Tally.count("coat.landed");
         MobCoat coat = COATS.get(e.getId());
         if (coat == null) {
@@ -640,13 +640,18 @@ public final class MobBlood {
         return e.isDeadOrDying() && RagdollBodies.hasMob(e.getId());
     }
 
+    private static boolean takesBlood(LivingEntity e) {
+        if (e instanceof net.minecraft.world.entity.player.Player && !settings().players) return false;
+        return com.simpleblood.SimpleBloodAPI.takesBloodOnBody(e);
+    }
+
     public static boolean catchesDrops() {
         SimpleBloodConfig cfg = SimpleBloodClient.getConfig();
         return cfg != null && cfg.mobCoat.enabled && cfg.mobCoat.amount > 0;
     }
 
     public static void landed(LivingEntity e, Vec3 at, Vec3 dir, int colour, float size) {
-        if (!catchesDrops() || !com.simpleblood.SimpleBloodAPI.takesBloodOnBody(e)) return;
+        if (!catchesDrops() || !takesBlood(e)) return;
         com.simpleblood.Tally.count("coat.landed");
         MobCoat coat = COATS.get(e.getId());
         if (coat == null) {
@@ -1110,6 +1115,11 @@ public final class MobBlood {
         if (coat == null) return false;
         coat.dispose(BloodCanvasAtlas.exists() ? BloodCanvasAtlas.get() : null);
         return true;
+    }
+
+    public static void clearPlayerCoats() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) level.players().forEach(player -> clearCoatOf(player.getId()));
     }
 
     public static int clearCoatsAround(ClientLevel level, Vec3 at, double radius) {

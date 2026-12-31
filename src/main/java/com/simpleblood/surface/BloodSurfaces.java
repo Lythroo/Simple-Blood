@@ -2851,6 +2851,9 @@ public final class BloodSurfaces {
 
     public static int movingCount() { return RUNS.size() + FALLING.size(); }
 
+    private static final int DRY_STEPS = 30;
+    private static final int DRY_ROUND_MAX = 40;
+
     private static void tickTimed(Minecraft mc) {
         ClientLevel level = mc.level;
         if (level == null) {
@@ -2897,6 +2900,7 @@ public final class BloodSurfaces {
 
         int slice = now & 15;
         int i = 0;
+        int dryRound = Math.max(8, Math.min(DRY_ROUND_MAX, s.dryingSeconds() * 20 / DRY_STEPS));
         boolean spinning = com.simpleblood.compat.CreateKinetics.present();
         CanvasTile[] snapshot = TILES.values().toArray(new CanvasTile[0]);
         for (CanvasTile tile : snapshot) {
@@ -2904,7 +2908,8 @@ public final class BloodSurfaces {
             if ((i++ & 15) == slice && !checkBlock(level, tile, s, true)) continue;
             if ((now & 1) == 0) tilt(level, tile, s);
             if (spinning) fling(level, tile);
-            if (((i + now) & 7) == 0 && tile.age(now, RNG, s.foreverFresh)) tile.dirty = true;
+            if (((i + now) & 7) == 0 && tile.age(now, RNG, s.foreverFresh)) tile.stale = true;
+            if (tile.stale && Math.floorMod(now + tile.slot, dryRound) == 0) tile.reshade = true;
             if (tile.hasRipples()) tile.dirty = true;
             if (tile.isEmpty()) {
                 remove(tile);
@@ -3117,7 +3122,7 @@ public final class BloodSurfaces {
         return live ? Restored.MERGED : Restored.RESTORED;
     }
 
-    private static void reshadeAround(CanvasTile t) {
+    private static void reshadeAround(CanvasTile t, boolean atOnce) {
         if (t.custom) return;
         Direction.Axis normal = t.face.getAxis();
         for (int a = -1; a <= 1; a++) {
@@ -3130,7 +3135,11 @@ public final class BloodSurfaces {
                 };
                 List<CanvasTile> there = BY_POS.get(at.asLong());
                 if (there == null) continue;
-                for (CanvasTile n : there) if (n.face == t.face && !n.custom && !n.isEmpty()) n.reshade = true;
+                for (CanvasTile n : there) {
+                    if (n.face != t.face || n.custom || n.isEmpty()) continue;
+                    if (atOnce) n.reshade = true;
+                    else n.stale = true;
+                }
             }
         }
     }
@@ -3257,15 +3266,18 @@ public final class BloodSurfaces {
         if (UPLOADS.isEmpty()) return;
         BloodCanvasAtlas atlas = BloodCanvasAtlas.get();
         float opacity = settings().opacity / 100.0f;
+        long started = com.simpleblood.Tally.ON ? System.nanoTime() : 0;
+        com.simpleblood.Tally.add("surface.uploads", UPLOADS.size());
         try {
             for (CanvasTile t : UPLOADS) {
                 if (TILES.get(t.key) != t) continue;
-                boolean contentChanged = t.dirty;
-                if (t.refresh(atlas, now, opacity, FLOW) && contentChanged) reshadeAround(t);
+                boolean contentChanged = t.dirty, dried = t.stale;
+                if (t.refresh(atlas, now, opacity, FLOW) && (contentChanged || dried)) reshadeAround(t, contentChanged);
                 SavedStains.changed(t.pos);
             }
         } finally {
             UPLOADS.clear();
+            if (com.simpleblood.Tally.ON) com.simpleblood.Tally.add("surface.upload.ns", System.nanoTime() - started);
         }
     }
 }

@@ -42,11 +42,14 @@ public final class SimpleBloodClient {
         RenderThread.run(() -> activeBursts.add(task));
     }
 
+    public static void clientTickStart(Minecraft client) {
+        Guard.run(Guard.Part.PARTICLES, "putting back blood AsyncParticles dropped", () -> com.simpleblood.compat.AsyncParticlesTicks.tick(client));
+    }
+
     public static void clientTick(Minecraft client) {
         Guard.tick(client);
         Guard.run(Guard.Part.HITS, "hits waiting for their damage event", PendingHits::flush);
         Guard.run(Guard.Part.HITS, "damage events waiting for their health", PendingHits::settleEvents);
-        Guard.run(Guard.Part.PARTICLES, "putting back blood AsyncParticles dropped", () -> com.simpleblood.compat.AsyncParticlesTicks.tick(client));
         Guard.run(Guard.Part.OTHER, "the Blood button or /simpleblood", () -> com.simpleblood.gui.ConfigAccess.tick(client));
         Guard.run(Guard.Part.OTHER, "reading your blood colour from your skin", SkinColours::tickOwn);
         Guard.run(Guard.Part.OTHER, "telling of mods with known issues", () -> com.simpleblood.compat.KnownIssues.tick(client));

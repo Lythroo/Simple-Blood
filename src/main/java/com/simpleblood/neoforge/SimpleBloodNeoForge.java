@@ -23,6 +23,7 @@ public class SimpleBloodNeoForge {
 
         modBus.addListener(this::onClientSetup);
         NeoForgeParticleProviders.register(modBus);
+        NeoForge.EVENT_BUS.addListener(this::onClientTickStart);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForgeSurfaceHook.register();
         NeoForgePreviewHook.register(modBus);
@@ -37,6 +38,10 @@ public class SimpleBloodNeoForge {
 
     private void onClientSetup(FMLClientSetupEvent event) {
         SimpleBloodClient.load();
+    }
+
+    private void onClientTickStart(ClientTickEvent.Pre event) {
+        SimpleBloodClient.clientTickStart(Minecraft.getInstance());
     }
 
     private void onClientTick(ClientTickEvent.Post event) {
@@ -115,7 +120,8 @@ public class SimpleBloodNeoForge {
     }
 
     private void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) SimpleBloodClient.clientTick(Minecraft.getInstance());
+        if (event.phase == TickEvent.Phase.START) SimpleBloodClient.clientTickStart(Minecraft.getInstance());
+        else if (event.phase == TickEvent.Phase.END) SimpleBloodClient.clientTick(Minecraft.getInstance());
     }
 
 }

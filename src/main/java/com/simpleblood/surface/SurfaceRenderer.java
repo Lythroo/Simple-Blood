@@ -58,7 +58,10 @@ public final class SurfaceRenderer {
         try {
             renderTimed(level, cam, pose, vc, onSeeThrough);
         } finally {
-            if (com.simpleblood.Tally.ON) com.simpleblood.Tally.add("surface.render.ns", System.nanoTime() - started);
+            if (com.simpleblood.Tally.ON) {
+                com.simpleblood.Tally.add("surface.render.ns", System.nanoTime() - started);
+                com.simpleblood.Tally.count("surface.render.passes");
+            }
         }
     }
 

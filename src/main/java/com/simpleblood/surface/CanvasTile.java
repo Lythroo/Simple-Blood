@@ -111,6 +111,7 @@ public final class CanvasTile {
     FlowContext flow;
     boolean madeDetailed = true;
     boolean reshade;
+    boolean stale;
     private int seamSignature;
     int slot = -1;
     boolean dirty;
@@ -1332,7 +1333,7 @@ public final class CanvasTile {
                 if (over > 0) {
                     born[i] += over;
                     held = true;
-                    if (over > HOLD_REDRAW_TICKS) changed = true;
+                    if (over > HOLD_REDRAW_TICKS) dirty = changed = true;
                 }
             }
             int agePct = (int) (100L * (now - born[i]) / Math.max(1, span(i)));
@@ -1609,6 +1610,7 @@ public final class CanvasTile {
         atlas.upload(slot, image, spec);
         dirty = false;
         reshade = false;
+        stale = false;
         int seams = seamSignature();
         boolean seamsChanged = seams != seamSignature;
         seamSignature = seams;

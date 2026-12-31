@@ -37,6 +37,7 @@ public class SimpleBloodFabricClient implements ClientModInitializer {
         providers.register(BloodParticles.ARMOR_SPARK, com.simpleblood.particle.ArmorSparkParticle.Factory::new);
         providers.register(BloodParticles.BLOOD_MIST, com.simpleblood.particle.BloodMistParticle.Factory::new);
 
+        ClientTickEvents.START_CLIENT_TICK.register(SimpleBloodClient::clientTickStart);
         ClientTickEvents.END_CLIENT_TICK.register(SimpleBloodClient::clientTick);
 
         FabricSurfaceHook.register();

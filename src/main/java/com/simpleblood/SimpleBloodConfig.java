@@ -483,6 +483,7 @@ public class SimpleBloodConfig {
 
     public static class MobCoatSettings {
         public boolean enabled = false;
+        public boolean players = true;
         public int amount = 100;
         public int lifetimeSeconds = 45;
         public boolean runs = true;
